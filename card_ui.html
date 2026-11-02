@@ -1,0 +1,1935 @@
+<!doctype html>
+<!--
+=============================================
+card_ui.html
+更新日: 2026-11-03
+変更履歴:
+  2026-11-03 v7.1 取込・明細・ルールの一覧で、取り込んだ日が今日か昨日の明細の店名の右にオレンジの「NEW」。
+                  月間分析の理想ラインを4日遅れで引く（明細が4日ほど遅れて入るため）。説明の文にもそのことを書く。
+  2026-11-01 v7.0 印刷タブの中にタブ（月間分析表・AI分析表）。それぞれに「プレビュー」と「PDF作成」。プレビューはPDFと同じレイアウトを
+                  A4の紙の大きさで出す（1枚目の下端に点線）。
+  2026-11-01 v6.9 明細タブ・ルールタブ：今月のご利用がまだ1件も無ければ、開いたときに自動で先月を出す（案内つき。月ごとに1回だけ）。
+  2026-11-01 v6.8 取込タブ：はじめに出す支払月を、1回払いの入っているいちばん新しい支払月に。取り込んだら、そのページの支払月に切り替える。
+                  明細タブ：その月の1回払いがまだ無いときは、◀で先月を見られることを案内する。
+  2026-10-31 v6.7 設定とGitHubの間に「印刷」タブ（出力コーナー。クレジット月間分析表の「PDF作成」）。
+                  明細タブの一番下に、月間分析と同じタイトル・コメントの入力欄。画面の一番下に月ナビ（◀ 年月 ▶ 今月・本日・残り日数）。
+  2026-10-27 v6.6 明細タブの一覧に「注目」の欄（区分と金額の間・チェックすると赤くなり、右に赤字で「注目」）。明細タブだけ。
+  2026-10-25 v6.5 年間分析の平均：平均が目標値より大きい枠は、平均の金額をダークレッドに（12個すべて）。
+  2026-10-25 v6.4 年間分析の平均：見出しを「科目ごとの12か月分の平均（…）」にし、各枠の下段を「目標値 ¥○」（設定タブの月の目標）に。
+  2026-10-25 v6.3 年間分析の科目ごとの月平均の枠も、1段に6個まで（12個なら上下6個ずつ）。
+  2026-10-25 v6.2 ダッシュボードの月額残額を1段に6個まで（12個なら上下6個ずつ）。GitHubタブのPUSHボタンを、直近のPUSH履歴と同じ幅に。
+  2026-10-25 v6.1 取込の読込枠を「スキャン → コピペ」の順にし、右に「先に画面を Ctrl+A → Ctrl+C」。
+                  月間分析の勘定科目別の利用額を設定タブの区分の順にし、目標額の線と超過額を入れた。
+                  設定の右に GitHub タブ（monitor14 と同じ PUSH ボタン・状態・直近のPUSH履歴）。タブの行の右端に「バックアップ更新」。
+  2026-10-24 v6.0 イオンの照合では、一覧をページの明細がいちばん多く入る支払月へ自動で切り替える。
+  2026-10-24 v5.9 イオンの照合は、ページに出ている期間で突き合わせる（支払月をまたぐため）。表示も期間で出す。
+  2026-10-24 v5.8 取込の確認に「分割払いの支払月をページに合わせて直します」を出す。照合で分割払いも突き合わせる（アプリに無い・回数のずれ）。
+  2026-10-23 v5.7 取込タブの一覧を、ページ・CSVの並び順どおりに。照合の結果から、ページの店名に直す・明細を外す・足りない明細を取り込む。
+  2026-10-23 v5.6 「ページと照合」：店名の読み違いらしい組をまとめて出し、別の支払月に入っている明細にはその支払月を添える。
+  2026-10-23 v5.5 取込タブの一覧に「ページと照合」を追加（ページのコピーと1件ずつ突き合わせ、足りない明細・多い明細を出す）。
+  2026-10-23 v5.4 取込タブの「取込済みの明細」を、カード会社の明細ページと同じ一覧に（楽天・イオンごと、支払月ごと）。
+                  分割払いはページと同じ書き方で、その月の支払額も合計に入れる。請求書PDFの請求額と合計を照合する。
+  2026-10-23 v5.3 カレンダー：「1日あたり（利用日）」を「スーパー買い物」（🛒の日の食費の合計 ÷ 回数）にし、下に（回数 ○回）。
+                  ルールタブ：区分を変えるときの初期値を「イレギュラー処理（この明細だけ）」に。
+  2026-10-23 v5.2 ルールタブの明細にも、分割払いの月々の支払額の行を出す（区分を変えられる）。
+  2026-10-23 v5.1 明細タブ：分割払いは、その月に支払う分を「分割払い 14/18回目」の行で出す（合計が月間分析の利用と一致）。
+                  月間分析：各ブロックの見出しの右に「詳細」。押すと明細タブのその区分へ移り、色を付けて目立たせる。
+  2026-10-22 v5.0 AI分析：ボタンの左に「分析中！」を点滅で出し、分析中はボタンを押せないようにした。分析は裏側で動かし、
+                  終わったら自動で結果に切り替える（分析中も画面が固まらない）。
+  2026-10-22 v4.9 AI分析タブの上にも、月間分析の見出しのブロック（請求額・請求書PDF・予算と比べたコメント・タイトル・コメント）を出す。
+                  ブロックは1つだけで、開いているタブ（月間分析かAI分析）の一番上に移して表示する。
+  2026-10-22 v4.8 週間分析タブを削除（設定の「週の始まり」「週→週の繰越」も外した）。AI分析タブを追加（「AI分析」ボタンで
+                  その月を分析して保存。次からはタブを開くと保存した結果がすぐ出る）。
+  2026-10-22 v4.7 カレンダー：食費を使った日だけ、件数の「詳細」の右に🛒を出す（カーソルでその日の食費の金額）。
+  2026-10-22 v4.6 カレンダー：見出しを「利用カレンダー」にして少し大きく。説明文を短く。「一番使った日」を「食品購入額」（決めたスーパーで
+                  1回あたりの平均と、買い物に行った日数）に変更。
+  2026-10-22 v4.5 ダッシュボードの締め期間の表を「先々月・先月・次回支払・今月（締め前）」の順に。
+                  カレンダー：食費（過去60日）の下に「（30日で ○円）」。月ごとのメモ欄（1行・自動で保存）を追加。
+  2026-10-22 v4.4 取込タブのブロックを「読込枠 → 取込済みの明細 → 重複削除ログ → 取込結果」の順に。
+                  カレンダーの下段を「食費（過去60日）・2人の1日の食費（1人分も）・1人の1回の食費・1日あたり・一番使った日」に。
+                  ダッシュボードの今月利用額・残金を月間分析の「月間」と同じ数字にし、右端に％。締め期間の表に先々月を追加。
+  2026-10-20 v4.3 月間分析：「月間」の利用額と、各ブロックの利用額を「残り」と同じ大きさに。各ブロックは「利用額 → 利用回数」の順に。
+                  電化製品家具費を消耗品費の内訳として別のブロックで出す（消耗品費の予算に対する割合と、消耗品費全体の残り）。
+  2026-10-20 v4.2 月間分析の「月間」：「残り」を数字の行から外し、各ブロックと同じ形で右に大きく（その下に あと○円/日）。
+                  各ブロックの「／ 残額 ¥○」を外した。ダッシュボードの今月利用額の横の「本日（日付）」を「目標 ¥○」に。
+  2026-10-20 v4.1 「店名で検索」にタグを追加（押すとすぐ検索。＋タグに追加・×で外す）。
+  2026-10-20 v4.0 月ナビ・年のナビの右の「DB取り込み：…」を「本日 2026/10/20（火）　残り 12日」に変更。
+  2026-10-17 v3.9 「店名で検索」をルールタブから明細タブの一番下へ移した。期間（開始月〜終了月。はじめは今月）を選べる。
+                  区分の変え方（同じ店すべて／イレギュラー処理）を検索のブロックの中で選ぶ。
+  2026-10-17 v3.8 月間分析の「月間」と各ブロックの残りの右に「あと○円/日可能」（残り ÷ 今月の残り日数）。
+                  勘定科目別の利用額は設定タブの表記（共同枠はまとめて1つ）に。明細タブの区分の見出しに共同枠の名前を添える。
+  2026-10-17 v3.7 共同枠：分析のブロック・月額残額・年間分析は共同枠を1つのまとまりで出す（入っている区分も小さく表示）。
+                  年間分析の達成表は、共同枠の行の下に入っている区分の行（金額だけ）を並べる。
+                  設定タブの目標金額は、共同枠の行（比率・初期値・備考）と、その下に入っている区分を出す。
+  2026-10-17 v3.6 設定タブの目標金額に「比率」と「備考」の列を追加。比率を入れた区分の初期値は全体×比率で計算（入力は不可）。
+  2026-10-15 v3.5 月が替わったら繰越をリセットする決まりにしたので、設定タブの「月→月の繰越」と「繰越を始める月」を外した。
+  2026-10-15 v3.4 月間分析の「月間」：目標は設定の金額（繰越を入れない）で出し、残りも計算し直す。
+                  「月間」にも月間目標の入力欄と保存ボタンを付けた（この月の全体の目標を保存）。
+  2026-10-15 v3.3 年間分析の達成表の右端を「月目標」にし、設定タブの月の目標額を出す（「目標」の文字は消した）。
+  2026-10-15 v3.2 100％超の色を、100〜149％はレッド、150％以上はダークレッドに分けた（週間・月間・年間分析）。
+                  年間分析の達成表の年計を「％と目標額」に。ルールタブの一番下に、店名の検索と結果（区分を変えられる）を追加。
+  2026-10-15 v3.1 カレンダー：日付のマスを押しても開かず、件数の右の「詳細」から、その日の明細を開くようにした。
+                  月間分析：「コメント」を20文字までの「タイトル」にし、その下に「コメント」の入力欄を追加。
+                  年間分析とAI分析の間に「過去比較」タブを追加（今年・去年・一昨年と目標を、年ごとに色を変えた折れ線で比べる）。
+  2026-10-15 v3.0 明細タブで、店名と金額を手で直せるようにした（店名の横の「直す」）。
+  2026-10-15 v2.9 イオンにも「コピペ」の右に「スキャン」を追加（暮らしのマネーサイトの明細ページを画像で読む）。
+  2026-10-15 v2.8 スキャンで店名の読み違いを直したときに「読み違いを直しました」と出す。
+  2026-10-15 v2.7 スキャンで金額の列が写っていないときの注意を出す。
+  2026-10-15 v2.6 取込タブの楽天の「コピペ」の右に「スキャン」を追加。ブラウザに表示した e-NAVI の明細ページを
+                  画像で撮り、Claude API で行を読み取る。続けて撮った分をまとめてから、コピペと同じ確認画面へ流す。
+  2026-10-11 v2.5 年間分析：平均を確定した直近12か月（例 2025年10月〜2026年9月）で出し、期間も表示。
+                  達成表は全体の下に「食費・Amazon・ドラッグストア・嗜好品・日用品・光熱費・交通費・車両費・衣料・通信費・保険」。
+  2026-10-11 v2.4 年間分析：月別の利用額と科目別の推移で、目標を超えた月だけ超過額を棒の上に赤字で表示。
+                  年のまとめを、分析に出す科目ごとの月平均（食費平均・Amazon平均…）に変更。
+  2026-10-11 v2.3 タブの並びを「ダッシュボード・取込・明細・カレンダー・週間分析・月間分析・年間分析・AI分析・ルール・設定」に。
+                  ダッシュボードの「本日利用額」を「今月利用額」にし、補足の文を短くした。
+                  月間分析のイオンの請求額は、締め月（支払月の1か月前）に出すようにした。
+  2026-10-11 v2.2 ダッシュボード：「次回支払」を「本日利用額」（今月の締め前の合計）にし、右に残金（予算 − 本日利用額）。
+                  先月（締め済み）と次回支払は、請求書PDF・明細書CSVの請求額だけを出す（無ければ ---）。
+                  「週間残額」を「月額残額」（月の目標 − 利用）に。カレンダーの2万円超をダークレッドに。
+                  週間・月間分析のバーの100％超を、ダークレッドの地にダークグレーの斜線に。
+  2026-10-11 v2.1 月間分析の合計の「（楽天のみ）」を消した。年間分析：達成表の100％超をダークレッドの地にグレーの斜線、
+                  科目別の推移の棒を目標以下はライトブルー・超過はダークレッド、月別の利用額の楽天の棒をライムに。
+                  達成表の支払額の下に、月間分析で書いたコメント（先頭14文字）の行を追加。
+  2026-10-11 v2.0 イオンの請求書PDFの枠を使えるようにした（枠とカードが違うときは取り込まない）。
+  2026-10-11 v1.9 ダッシュボードの締め期間の表を横いっぱいに。週間残額の5つの枠を1列に収めた。
+                  月間分析：見出しの年月を外し、合計を1段大きく。請求書PDFを取り込んだら、合計と予算を比べたコメントを出す。
+                  「締まった月です」を月間のバーの数字の右へ移し、請求書PDFを取り込んだ月は出さない。
+  2026-10-11 v1.8 請求書PDFのドロップ枠を、ダッシュボードから月間分析の見出しの右へ移した（左に楽天、右にイオン。イオンは準備中）。
+                  月間分析の見出しを「2026年7月」に短くし、右に「合計」「楽天」「イオン」の請求額を並べた（合計とイオンは場所だけ確保）。
+                  月の状態（締まった月です など）とコメントの保存状態は、コメント欄の下に出すようにした。
+  2026-10-11 v1.7 ダッシュボードの「月間目標（基本）」の入力をやめ、楽天の請求書PDFのドロップ枠にした（請求額だけを読む）。
+                  月間分析の楽天の金額は、請求書PDF（または請求額の履歴）の値だけを出し、明細からの計算値は出さない。
+  2026-10-11 v1.6 月間分析の見出しの右隣に、その月の楽天の引き落とし額（請求額）と出どころを表示。
+  2026-10-11 v1.5 ダッシュボードの締め期間の表で、CSVの支払月から出した請求額には「CSVの請求額」と表示。
+  2026-10-11 v1.4 楽天の「コピペ」で、ご請求額の履歴も取り込めるようにした。年間分析の支払額は、請求額の履歴がある月に「請求額」と表示。
+  2026-10-11 v1.3 年間分析タブを追加（年のまとめ・予算の達成表・月別の利用額／引き落とし額・科目別の推移）。
+                  月間分析の上部の計算式の説明を消し、月ごとのコメントを自由に書ける欄にした（自動で保存）。
+  2026-10-11 v1.2 取込タブの「勘定科目別の利用額」を月間分析タブの一番下へ移した（カードの絞り込み付き）。
+                  月間分析の各ブロックを「利用回数 ○回　利用額 ¥○ ／ 残額 ¥○（前月繰越）」の表示に変更。
+  2026-10-11 v1.1 イオンの「コピペ」ボタンを使えるようにした（暮らしのマネーサイトの明細ページのコピー）。
+  2026-10-11 v1.0 取込の確認に「ファイル（コピー）に無いので外れる明細」を赤字で一覧表示（コピーが一部だけのときの消し過ぎを防ぐ）。
+  2026-10-11 v0.9 取込タブの「楽天カード」「イオンカード」の右に「コピペ」ボタンを追加（まずは楽天。クリップボードから読む）。
+                  ダッシュボードの「月間」を月間分析タブへ、「今週と全週の一覧」を週間分析タブへ移した。
+  2026-10-11 v0.8 取込の確認に、イオンの「ご利用明細」CSVの今回ご請求金額・お支払い日と、明細の合計を表示。
+  2026-10-11 v0.7 取込の確認に、楽天e-NAVIの明細CSVのキャンセル（返金・マイナスで取り込み）と分割払いの件数を表示。
+  2026-10-11 v0.6 タブの行の右端に出ていた上下の矢印（スクロールバー）を消した。
+                  カレンダー下段の「月の利用合計」を「食費1回分」（過去60日の食費÷60÷3）に変更。
+                  ダッシュボードの次回支払を、締め日ごと（楽天：1日〜末日、イオン：11日〜翌月10日）の
+                  今月・先月の集計と、本日時点の次回支払に変更。
+  2026-10-11 v0.5 カレンダーの金額を色分け（1万円超はホワイトイエロー、2万円超はレッド）。
+                  ルールタブの「この明細だけ」を「イレギュラー処理（手動でこの明細だけ変更）」に。
+                  タブを「ダッシュボード・明細・カレンダー・週間分析・月間分析・年間分析・AI分析・取込・ルール・設定」に並べ替え、
+                  年間分析タブ（中身は今後）を追加。
+  2026-10-11 v0.4 見出し「Card Management」を2段階大きく。明細タブの件数・合計を大きく（年月は外した）。
+                  ダッシュボードの次回支払に、その月の明細の合計を表示。週間分析の先月・昨年の比較を外して元に戻した。
+                  カレンダーを「利用日ごとの利用額」に変更し、日付を押すとその日の明細を下に出すようにした。
+  2026-10-11 v0.3 見出しを「Card Management　Ver.1」に。ダッシュボード2段目を「次回支払（左・大きく）／月間目標（右）」に変更し、
+                  前月からの繰越の表示を削除。週間・月間分析の各ブロックに「先月・昨年」の利用額を追加。
+                  月間分析とAI分析の間に「カレンダー」タブを追加（monitor14の月次カレンダーと同じ形で、支払額を表示）。
+  2026-10-11 v0.2 配色を添付（プレビュー）と同じ明るいシルバー系に固定。Windows のダークモードに引きずられて
+                  濃紺になっていたため、「端末に合わせる」をやめ、ライト／ダークは設定タブで選んだときだけ切り替える。
+                  画面の表示中に起きたエラーを、画面上部の赤い帯と黒い画面の両方に出すようにした。
+  2026-10-11 v0.1 新規作成。プレビュー v1.0 の画面（8タブ・配色・レイアウト）をそのまま使い、
+                  JS は表示だけにした（計算・判定は Python の card_logic.py）。
+                  Python とは QWebChannel の bridge.api() でやり取りする。
+=============================================
+-->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light only">
+<title>Card Management</title>
+<script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+<style>
+:root{
+  --bg:#EEF3F9; --panel:#FFFFFF; --panel2:#F6F9FD; --ink:#12233B; --sub:#4E6688; --line:#D3DEEC;
+  --track:#E1E9F4; --accent:#1F63D6; --accentInk:#FFFFFF; --warnBg:#FFF4D6; --warnInk:#7A5200;
+  --errBg:#FDE8E8; --errInk:#9B1C1C; --okBg:#E3F6EC; --okInk:#11603A;
+  --rak:#BF1E2E; --rakBg:#FBE5E7; --aeon:#7A2E8E; --aeonBg:#F3E6F7;
+  --forbid:#9A9DA3; --forbidLine:#6F7379;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+  color-scheme:light;
+}
+:root[data-theme="dark"]{
+  --bg:#0D1828; --panel:#13233A; --panel2:#182B46; --ink:#E6EEF9; --sub:#93A9C8; --line:#24395A;
+  --track:#1D3150; --accent:#5B95F2; --accentInk:#0D1828; --warnBg:#3A2E10; --warnInk:#F5D58A;
+  --errBg:#3B1A1D; --errInk:#F7B3B3; --okBg:#123426; --okInk:#9BE3BE;
+  --rak:#FF7A86; --rakBg:#3A1C22; --aeon:#D9A2EA; --aeonBg:#2E1D38;
+  --forbid:#8E9298; --forbidLine:#C4C7CC; color-scheme:dark; }
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Yu Gothic UI","Meiryo UI","Meiryo","Hiragino Sans",sans-serif;font-size:15px;line-height:1.6;font-feature-settings:"tnum" 1}
+.wrap{max-width:1080px;margin:0 auto;padding:16px}
+header.top{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap;margin:4px 0 12px}
+header.top h1{font-size:26px;margin:0;font-weight:700;letter-spacing:.02em}
+header.top .asof{color:var(--sub);font-size:13px}
+nav.tabs{display:flex;gap:2px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;border-bottom:2px solid var(--line);margin-bottom:16px}
+nav.tabs::-webkit-scrollbar{display:none}
+nav.tabs button{font:inherit;font-size:14px;background:none;border:0;border-bottom:3px solid transparent;margin-bottom:-2px;padding:8px 8px;color:var(--sub);cursor:pointer;white-space:nowrap}
+@media (max-width:1180px){ nav.tabs button{padding:8px 6px;font-size:13px} }
+nav.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent);font-weight:700}
+nav.tabs button.soon{opacity:.5;cursor:default}
+nav.tabs button:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.ctl{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--sub)}
+select,input[type=number]{font:inherit;color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:6px 8px}
+input[type=number]{width:130px;text-align:right}
+.btn{font:inherit;font-size:14px;border-radius:6px;padding:6px 14px;cursor:pointer;border:1px solid var(--accent);background:var(--accent);color:var(--accentInk)}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn.small{padding:3px 10px;font-size:13px}
+h2{font-size:16px;margin:0 0 10px;font-weight:700}
+.sub{color:var(--sub);font-size:13px}
+/* rainbow bar */
+.barhead{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:6px}
+.barhead .pct{font-size:40px;font-weight:700;line-height:1}
+.barhead .nums{font-size:14px;color:var(--sub)}
+.barhead .nums b{color:var(--ink);font-weight:500}
+.bar{position:relative;height:30px;margin:6px 0 2px}
+.bar.mini{height:12px;margin:0}
+.bar .track{position:absolute;left:0;top:0;bottom:0;width:66.667%;background:var(--track);border-radius:6px;overflow:hidden}
+.bar .seg{position:absolute;top:0;bottom:0}
+.bar .forbidzone{position:absolute;left:66.667%;top:0;bottom:0;right:0;border:1px dashed var(--line);border-left:0;border-radius:0 6px 6px 0}
+.bar .over{position:absolute;top:0;bottom:0;left:66.667%;background:repeating-linear-gradient(-45deg,#E5484D 0 6px,#555A60 6px 8px);border-radius:0 4px 4px 0}
+.bar .over.lv2{background:repeating-linear-gradient(-45deg,#8B1E24 0 6px,#555A60 6px 8px)}
+.bar .ideal{position:absolute;top:-6px;bottom:-6px;border-left:2px dashed var(--ink)}
+.bar .idealLabel{position:absolute;top:-24px;font-size:12px;color:var(--sub);white-space:nowrap;transform:translateX(-50%)}
+.ticks{position:relative;height:18px;font-size:12px;color:var(--sub)}
+.ticks span{position:absolute;transform:translateX(-50%)}
+.forbidLabel{position:absolute;left:83.33%;transform:translateX(-50%);top:-22px;font-size:12px;font-weight:700;color:var(--ink);white-space:nowrap}
+.mainbar{padding-top:22px}
+/* weeks */
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-weight:500;color:var(--sub);font-size:13px}
+td.num,th.num{text-align:right;white-space:nowrap}
+tr.cur td{background:var(--panel2)}
+.neg{color:var(--errInk);font-weight:500}
+.tag{display:inline-block;font-size:12px;font-weight:700;border-radius:5px;padding:0 7px;line-height:20px;white-space:nowrap}
+.tag.rak{color:var(--rak);background:var(--rakBg);border:1px solid var(--rak)}
+.tag.aeon{color:var(--aeon);background:var(--aeonBg);border:1px solid var(--aeon)}
+.tag.imp{color:var(--warnInk);background:var(--warnBg);border:1px solid var(--warnInk)}
+.tag.plan{color:var(--sub);border:1px dashed var(--sub)}
+.tag.rest{color:var(--okInk);background:var(--okBg)}
+.grid2{display:grid;grid-template-columns:1fr 1.6fr;gap:16px}
+.cards{display:flex;flex-direction:column;gap:10px}
+.cardsum{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel2)}
+.cardsum .v{font-size:20px;font-weight:700}
+.scroll{overflow-x:auto}
+/* import */
+.panes{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.pane h2{display:flex;align-items:center;gap:8px}
+.drop{display:block;border:2px dashed var(--line);border-radius:10px;padding:22px 12px;text-align:center;background:var(--panel2);cursor:pointer;transition:border-color .15s,background .15s}
+.drop.on{border-color:var(--accent);background:var(--track)}
+.drop p{margin:4px 0}
+.meta{font-size:13px;color:var(--sub);margin-top:10px;line-height:1.8}
+.meta b{color:var(--ink);font-weight:500}
+.msg{border-radius:8px;padding:10px 12px;margin-top:12px;font-size:14px}
+.msg.err{background:var(--errBg);color:var(--errInk)}
+.msg.ok{background:var(--okBg);color:var(--okInk)}
+.preview{border:2px solid var(--accent)}
+.counts{display:flex;gap:18px;flex-wrap:wrap;margin:6px 0 10px;font-size:14px}
+.counts b{font-size:22px;margin-right:4px}
+.filter{display:flex;gap:6px;margin-bottom:8px}
+.filter button{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:14px;padding:2px 12px;cursor:pointer}
+.filter button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);font-weight:700}
+.foot{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--sub);font-size:12px;margin:8px 0 24px}
+.linkbtn{font:inherit;font-size:12px;background:none;border:0;color:var(--accent);cursor:pointer;padding:0;text-decoration:underline}
+.catchart{display:flex;flex-direction:column;gap:6px}
+.catrow{display:grid;grid-template-columns:96px 1fr 132px;gap:10px;align-items:center;font:inherit;font-size:14px;color:var(--ink);background:none;border:0;border-radius:6px;padding:3px 4px;cursor:pointer;text-align:left}
+.catrow:hover{background:var(--panel2)}
+.catrow[aria-pressed="true"]{background:var(--track)}
+div.catrow{cursor:default}
+div.catrow:hover{background:none}
+.catrow .cbar{height:16px;background:var(--track);border-radius:4px;overflow:hidden}
+.catrow .cbar i{display:block;height:100%;background:var(--accent);border-radius:4px}
+.catrow .cbar i.un{background:var(--warnInk)}
+.catrow .cv{text-align:right;white-space:nowrap}
+.catrow .cv span{color:var(--sub);font-size:12px;margin-left:6px}
+.cattag{display:inline-block;font-size:12px;border:1px solid var(--accent);color:var(--accent);border-radius:5px;padding:0 7px;line-height:20px;white-space:nowrap}
+.cattag.un{border-color:var(--warnInk);color:var(--warnInk);background:var(--warnBg)}
+.rulecell{font-size:12px;color:var(--sub);white-space:nowrap}
+.monthbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 16px}
+.mnav{font:inherit;font-size:16px;width:36px;height:34px;border-radius:6px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);cursor:pointer}
+.mnav:disabled{opacity:.35;cursor:default}
+.mlabel{font-size:20px;font-weight:700;min-width:130px;text-align:center}
+.monthbar .sub{margin-left:auto}
+.grp td{padding:6px 10px}
+.grp tr.cat td{background:color-mix(in srgb,var(--accent) 15%,var(--panel));color:var(--ink);font-weight:700;border-top:1px solid color-mix(in srgb,var(--accent) 45%,var(--panel));border-bottom:1px solid color-mix(in srgb,var(--accent) 45%,var(--panel))}
+.grp tr.cat td:first-child{border-left:4px solid var(--accent)}
+.grp tr.cat td.cnt{font-weight:500;color:var(--sub)}
+.grp tr.item td:first-child{padding-left:18px}
+.wkchips{display:flex;gap:6px;flex-wrap:wrap}
+.wkchips button{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer;text-align:left;line-height:1.4}
+.wkchips button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);font-weight:700;background:color-mix(in srgb,var(--accent) 10%,var(--panel))}
+.wkchips button .sub{display:block;font-size:12px;font-weight:400}
+.wblock .bh{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+.wblock .bh h2{margin:0}
+.wblock .tgt{font-size:13px;color:var(--sub);display:flex;align-items:center;gap:6px}
+.wblock .tgt input{width:110px;padding:3px 6px}
+.wblock.total{border:2px solid var(--accent)}
+.memo{font:inherit;font-size:13px;width:100%;min-width:160px;color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:4px 8px}
+.memo:focus{border-color:var(--accent);background:var(--panel)}
+.catsel{font:inherit;font-size:13px;color:var(--ink);background:var(--panel2);border:1px solid var(--accent);border-radius:6px;padding:3px 6px}
+.grp td.kubun{white-space:nowrap}
+.rtbl tr.new td{background:color-mix(in srgb,var(--accent) 12%,var(--panel))}
+.kind{font-size:12px;border-radius:5px;padding:0 6px;line-height:20px;white-space:nowrap;display:inline-block}
+.kind.ui{color:var(--okInk);background:var(--okBg)}
+.kind.add{color:var(--accent);border:1px solid var(--accent)}
+.kind.init{color:var(--sub);border:1px dashed var(--sub)}
+.remain{margin-left:auto;font-size:15px;color:var(--sub);white-space:nowrap}
+.remain b{font-size:28px;font-weight:700;color:var(--ink);margin-left:4px}
+.remain.neg b{color:var(--errInk)}
+.remgrid{display:grid;grid-template-columns:repeat(var(--n,5),minmax(0,1fr));gap:8px}
+.remtile{border:1px solid var(--line);border-radius:8px;background:var(--panel2);padding:8px 10px;min-width:0}
+.remtile .v{white-space:nowrap}
+.remtile .nm{font-size:14px;font-weight:700}
+.remtile .v{font-size:28px;font-weight:700;line-height:1.3}
+.remtile .v.neg{color:var(--errInk)}
+.remtile .d{font-size:12px;color:var(--sub)}
+@media (max-width:760px){ .remgrid{grid-template-columns:repeat(2,minmax(0,1fr))} }
+.setgrid{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+.setgrid .panel{margin:0}
+.set h2{display:flex;align-items:center;gap:8px}
+.set h2 .no{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--accentInk);font-size:12px}
+.set .desc{font-size:13px;color:var(--sub);margin:-4px 0 10px}
+.set input[type=number]{width:120px}
+.set input[type=text]{font:inherit;color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:5px 8px}
+.set textarea{font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;width:100%;min-height:90px;color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:6px 8px}
+.set label.opt{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:14px}
+.set .line{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--line)}
+.set .line:last-child{border-bottom:0}
+.set .line .nm{flex:1}
+.set .mv{font:inherit;font-size:12px;width:28px;height:26px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:5px;cursor:pointer}
+.set .mv:disabled{opacity:.35;cursor:default}
+.set.wide{grid-column:1 / -1}
+.setmsg{position:sticky;top:8px;z-index:5}
+@media (max-width:760px){ .setgrid{grid-template-columns:1fr} }
+.nextpay{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.nextpay .lbl{font-size:15px;font-weight:700}
+.nextpay .v{font-size:34px;font-weight:700;line-height:1.1}
+.nextpay .sub{font-size:13px;line-height:1.7}
+.cmp{font-size:13px;color:var(--sub);white-space:nowrap;padding:2px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel2)}
+.cmp b{color:var(--ink);font-weight:700}
+/* カレンダー（monitor14 の月次カレンダーと同じ形） */
+.calhead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+.calsum{display:flex;gap:10px;flex-wrap:wrap}
+.calsum .pill{background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:6px 14px;font-size:12px;color:var(--sub);text-align:center}
+.calsum .pill b{display:block;font-size:17px;font-weight:700;color:var(--ink);margin-top:2px}
+.mn-cal{width:100%;border-collapse:separate;border-spacing:5px;table-layout:fixed}
+.mn-cal thead th{background:var(--panel2);color:var(--sub);font-size:12px;font-weight:700;padding:7px 0;border-radius:6px;text-align:center;border:1px solid var(--line)}
+.mn-cal thead th.sat{color:#2F6FD0} .mn-cal thead th.sun{color:#D0393E}
+.mn-cal td{height:84px;vertical-align:top;background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:6px 7px;position:relative}
+.mn-cal td.mn-off{opacity:.4}
+.mn-cal td.mn-today{border:2px solid var(--accent)}
+.mn-date{font-size:13px;font-weight:700;color:var(--ink);line-height:1}
+.mn-cal td.sat .mn-date{color:#2F6FD0} .mn-cal td.sun .mn-date{color:#D0393E}
+.mn-rec{margin-top:7px;display:flex;flex-direction:column;gap:4px}
+.mn-pill{border-radius:6px;padding:4px 6px;font-size:13px;font-weight:700;text-align:center;line-height:1.15;background:color-mix(in srgb,var(--accent) 14%,var(--panel));color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 40%,var(--panel))}
+.mn-pill.lv-mid{background:#FFF8D6;color:#7A5A00;border-color:#E8C95A}
+.mn-pill.lv-high{background:#8B1E24;color:#FFFFFF;border-color:#6E1419}
+:root[data-theme="dark"] .mn-pill.lv-mid{background:#4A3F12;color:#FFE9A3;border-color:#8A7424}
+.mn-pill.blank{background:transparent;border:1px dashed var(--line);min-height:21px}
+.mn-cards{font-size:11px;color:var(--sub);text-align:center}
+.mn-detail{font-size:11px;margin-left:4px}
+.mn-food{font-size:13px;margin-left:4px;cursor:default;font-family:"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif}
+.mn-cal td.mn-clk{cursor:default}
+.mn-kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:14px}
+.mn-kpi{background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:9px 7px;text-align:center}
+.mn-kpi .l{font-size:11px;color:var(--sub)} .mn-kpi .v{font-size:19px;font-weight:700;margin-top:3px}
+@media (max-width:760px){ .mn-kpis{grid-template-columns:repeat(2,1fr)} .mn-cal td{height:64px} }
+.bigtotal{font-size:24px;font-weight:700;color:var(--ink);letter-spacing:.01em}
+.mn-cal td.mn-clk{cursor:pointer}
+.mn-cal td.mn-clk:hover{border-color:var(--accent)}
+.mn-cal td.mn-sel{border:2px solid var(--accent);background:color-mix(in srgb,var(--accent) 6%,var(--panel))}
+.remainbox{margin-left:24px;display:inline-flex;align-items:baseline;gap:6px}
+.remainbox .lbl{font-size:15px;font-weight:700} .remainbox b{font-size:28px} .remainbox b.neg{color:var(--errInk)}
+.billtbl{margin-top:8px;font-size:14px;min-width:560px;width:100%}
+#tab-dash > .panel:first-child > .row > div{flex:1 1 auto}
+.billtbl th,.billtbl td{padding:4px 10px}
+.billtbl td .sub{font-size:11px}
+.clipbtn:disabled{opacity:.45;cursor:default}
+.pane h2 .scanbtn{margin-left:4px}
+.editbtn{font-size:11px;margin-left:6px;opacity:.7} tr.item:hover .editbtn{opacity:1}
+.editshop{font:inherit;width:60%;min-width:180px}
+.ynav{display:flex;align-items:center;gap:10px;padding:10px 16px}
+.ylab{font-size:20px;font-weight:700;min-width:90px;text-align:center}
+.ykpis{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.ykpi{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:10px;text-align:center}
+.ykpi .l{font-size:12px;color:var(--sub)} .ykpi .v{font-size:22px;font-weight:700;margin-top:2px} .ykpi .s{font-size:11px;color:var(--sub)}
+.ym-tbl{border-collapse:separate;border-spacing:3px;width:100%;table-layout:fixed;font-size:13px}
+.ym-tbl th{font-size:12px;color:var(--sub);font-weight:700;text-align:center;padding:4px 0;border:0}
+.ym-tbl th.ym-rowh{text-align:left;color:var(--ink);font-size:13px;width:96px}
+.ym-tbl th.ym-rowh small{display:block;font-size:10px;color:var(--sub);font-weight:400}
+.ym-cell{border:1px solid var(--line);border-radius:6px;text-align:center;padding:5px 2px;height:46px;vertical-align:middle;background:var(--panel)}
+.ym-cell b{display:block;font-size:14px} .ym-cell small{display:block;font-size:10px;color:var(--sub)}
+.ym-fut{color:var(--sub);border-style:dashed;background:transparent}
+.ym-none{color:var(--sub);background:var(--panel2)}
+.ym-notgt b{font-size:11px;color:var(--sub)}
+.ym-over{background:repeating-linear-gradient(-45deg,#E5484D 0 6px,#555A60 6px 8px);border-color:#C9363B}
+.ym-over2{background:repeating-linear-gradient(-45deg,#8B1E24 0 6px,#555A60 6px 8px);border-color:#6E1419}
+.ym-over b,.ym-over small{color:#fff !important;text-shadow:0 0 3px rgba(0,0,0,.5)}
+.ym-year{background:color-mix(in srgb,var(--accent) 10%,var(--panel));border-color:color-mix(in srgb,var(--accent) 40%,var(--panel))}
+.ym-payrow .ym-cell{height:38px;font-weight:700}
+.ym-pay{background:var(--panel2)} .ym-plan{border-style:dashed;background:transparent}
+.yc-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.yc-tog{display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.yc-tog button{font:inherit;padding:4px 14px;font-size:13px;border:0;background:var(--panel);color:var(--ink);cursor:pointer} .yc-tog button.on{background:var(--accent);color:var(--accentInk);font-weight:700}
+.yc-wrap{position:relative;padding-top:18px}
+.yc-bars{display:grid;grid-template-columns:repeat(12,1fr);gap:8px;align-items:end}
+.yc-col{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}
+.yc-val{font-size:11px;color:var(--ink);font-weight:700;margin-bottom:3px;white-space:nowrap}
+.yc-stack{position:relative;width:70%;display:flex;flex-direction:column-reverse;border-radius:4px 4px 0 0;overflow:hidden;min-height:0}
+.yc-stack i{display:block;width:100%}
+.yc-in{position:absolute;top:6px;left:0;right:0;text-align:center;font-size:11px;font-weight:700;color:#fff}
+.yc-rak{background:#A4D65E} .yc-aeon{background:var(--aeon)}
+.yc-m{font-size:12px;color:var(--sub);margin-top:4px}
+.yc-budget{position:absolute;left:0;right:0;border-top:2px dashed var(--ink);z-index:2}
+.yc-budget span{position:absolute;left:0;top:-18px;font-size:11px;background:var(--panel);padding:0 4px;color:var(--ink)}
+.yc-leg{display:flex;gap:14px;font-size:12px;color:var(--sub);margin-top:6px;flex-wrap:wrap}
+.yc-leg i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px}
+.sm-row{display:grid;grid-template-columns:110px 1fr 130px;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.sm-name{font-weight:700}
+.sm-chart{position:relative;height:64px;border-bottom:1px solid var(--line)}
+.sm-cols{display:grid;grid-template-columns:repeat(12,1fr);gap:6px;align-items:end;height:100%}
+.sm-col{display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;height:100%;position:relative}
+.sm-over{font-size:10px;font-weight:700;color:#C62828;text-align:center;white-space:nowrap;line-height:1.1;margin-bottom:1px;position:relative;z-index:3;background:var(--panel)}
+.yc-over{font-size:11px;font-weight:700;color:#C62828;white-space:nowrap;margin-bottom:2px;position:relative;z-index:3;background:var(--panel);padding:0 3px;border-radius:3px} .sm-col i{display:block;width:100%;border-radius:3px 3px 0 0;min-height:0}
+.sm-tline{position:absolute;left:0;right:0;border-top:1.5px dashed var(--ink);opacity:.7}
+.sm-notgt{position:absolute;left:4px;top:2px;font-size:11px;color:var(--sub)}
+.sm-tot{text-align:right} .sm-tot b{display:block;font-size:16px} .sm-tot small{font-size:11px;color:var(--sub)}
+.sm-ms{display:grid;grid-template-columns:110px 1fr 130px;gap:12px;font-size:11px;color:var(--sub)}
+.sm-ms div:nth-child(2){display:grid;grid-template-columns:repeat(12,1fr);gap:6px;text-align:center}
+.note{font-size:12px;color:var(--sub);margin:8px 0 0}
+.band{display:flex;gap:6px;align-items:center;font-size:11px;color:var(--sub);flex-wrap:wrap}
+.band i{display:inline-block;width:22px;height:10px;border-radius:2px}
+
+.ym-note{border:1px solid var(--line);border-radius:6px;background:var(--panel);font-size:10px;line-height:1.35;color:var(--ink);padding:4px 3px;vertical-align:top;text-align:left;word-break:break-all;height:38px}
+.ym-note.clk{cursor:pointer} .ym-note.clk:hover{outline:2px solid var(--accent)}
+.ym-cell.clk{cursor:pointer} .ym-cell.clk:hover{outline:2px solid var(--accent)}
+.malbl{display:block;font-size:13px;font-weight:700;margin-top:10px}
+.mtitle{font:inherit;font-size:15px;width:100%;margin-top:4px;color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:7px 10px}
+.mtitle:focus{border-color:var(--accent);background:var(--panel);outline:none}
+.mnote{font:inherit;font-size:14px;width:100%;margin-top:8px;color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:8px 10px;resize:vertical;min-height:52px}
+.mnote:focus{border-color:var(--accent);background:var(--panel);outline:none}
+.mabill{display:inline-flex;align-items:baseline;gap:6px;font-size:14px}
+.mabill b{font-size:18px}
+.mabill .sub{font-size:12px}
+.mahead{display:flex;justify-content:space-between;align-items:center;gap:16px}
+.mabills{display:flex;align-items:baseline;gap:18px;flex-wrap:wrap;flex:1 1 auto;min-width:0}
+@media (max-width:900px){ .mahead{flex-wrap:wrap} }
+.mabill-total .lbl{font-size:16px;font-weight:700}
+.mabill-total b{font-size:24px}
+.mabill-total small{font-size:12px;color:var(--sub);margin-left:4px}
+.maverdict{font-size:18px;font-weight:700;margin-top:6px}
+.maverdict:empty{display:none}
+.maverdict.good{color:var(--okInk)} .maverdict.bad{color:var(--errInk)}
+.mstate{margin-left:auto;font-size:13px;color:var(--sub);white-space:nowrap}
+.pdfdrops{display:flex;gap:10px;flex:0 0 auto;margin-left:auto}
+.pdfdrop{display:flex;flex-direction:column;gap:2px;width:170px;white-space:nowrap;padding:8px 10px;border:2px dashed var(--line);border-radius:10px;background:var(--panel2);cursor:pointer;text-align:center}
+.pdfdrop-off{cursor:default;opacity:.55}
+.mastate{display:flex;justify-content:space-between;margin-top:4px;font-size:12px}
+.pdfdrop.on{border-color:var(--accent);background:var(--track)}
+.pdfdrop b{font-size:14px} .pdfdrop .sub{font-size:12px}
+.pdfmsg{font-size:12px;margin-top:6px;text-align:right} .pdfmsg:empty{display:none} .pdfmsg .ok{color:var(--okInk)}
+.pastleg{display:flex;gap:14px;font-size:13px;color:var(--sub)}
+.pastleg i{display:inline-block;width:18px;height:4px;border-radius:2px;vertical-align:middle;margin-right:5px}
+.pastleg i.tgt{background:none;border-top:2px dashed var(--ink);height:0}
+.pastcmp{font-size:13px;margin-top:4px}
+.pastcmp .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.okc{color:var(--okInk)}
+.searchq{font:inherit;font-size:14px;flex:1 1 320px;max-width:520px;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel2);color:var(--ink)}
+.searchq:focus{border-color:var(--accent);background:var(--panel);outline:none}
+.ratioin{width:64px}
+#setTargets input.calc{background:transparent;border-color:transparent;color:var(--ink);font-weight:700}
+.notein{font:inherit;font-size:12px;width:100%;min-width:220px;padding:4px 6px;border:1px solid var(--line);border-radius:5px;background:var(--panel2);color:var(--ink)}
+.grpm{display:block;font-size:11px;font-weight:400;color:var(--sub);margin-top:2px}
+.ym-grouprow th{color:var(--accent)}
+.ym-member th{font-weight:400;font-size:12px;padding-left:10px}
+.ym-mem{font-size:11px;color:var(--sub);height:30px;background:var(--panel)}
+#setTargets tr.grprow td{background:var(--panel2)}
+#setTargets tr.memrow td{font-size:12px;padding-top:2px;padding-bottom:2px}
+.perday{margin-left:auto;font-size:14px;white-space:nowrap}
+.perday b{font-size:18px}
+.wblock .remain .perday, #mRemain .perday{display:block;margin-left:0;text-align:right;font-size:13px;font-weight:400}
+#mRemain{margin-left:auto}
+.wblock .remain .perday b, #mRemain .perday b{font-size:15px}
+.grptag{font-size:11px;font-weight:400;color:var(--sub);margin-left:6px}
+.stags{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.stag{display:inline-flex;align-items:center;border:1px solid var(--accent);border-radius:999px;overflow:hidden;background:color-mix(in srgb,var(--accent) 8%,var(--panel))}
+.stag button{font:inherit;font-size:13px;border:0;background:transparent;color:var(--accent);cursor:pointer;padding:3px 10px}
+.stag .stag-go:hover{text-decoration:underline}
+.stag .stag-x{padding:3px 8px 3px 4px;color:var(--sub)}
+.bigamt{font-size:28px;font-weight:700;color:var(--ink);margin-left:4px}
+.nextpay{flex:1 1 auto}
+.nppct{margin-left:auto;font-size:34px;font-weight:700;line-height:1}
+.kpiside{font-size:13px;font-weight:400;color:var(--sub);margin-left:4px}
+.kpisub{display:block;font-size:12px;font-weight:400;color:var(--sub);margin-top:2px}
+.calmemo{display:flex;align-items:center;gap:8px;margin:6px 0 8px}
+.calmemo label{font-size:13px;font-weight:700;white-space:nowrap}
+.calmemo input{font:inherit;font-size:14px;flex:1 1 auto;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel2);color:var(--ink)}
+.calmemo input:focus{border-color:var(--accent);background:var(--panel);outline:none}
+.calmemo .sub{white-space:nowrap;min-width:5em}
+.ai-sum ul{margin:0;padding-left:20px;font-size:16px;line-height:1.9}
+.ai-cats{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
+.ai-cat{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--panel2);border-left-width:5px}
+.ai-cat p{margin:6px 0} .ai-cat ul{margin:0;padding-left:18px;font-size:13px}
+.ai-cat-h{display:flex;justify-content:space-between;align-items:center}
+.ai-badge{font-size:12px;font-weight:700;padding:1px 8px;border-radius:999px}
+.ai-ok{border-left-color:#2BB673} .ai-ok .ai-badge{background:#DDF4E8;color:#1E7A4C}
+.ai-warn{border-left-color:#F2C230} .ai-warn .ai-badge{background:#FFF4CC;color:#7A5A00}
+.ai-bad{border-left-color:#E5484D} .ai-bad .ai-badge{background:#FDE2E3;color:#B4232A}
+.ai-waste{margin:0;padding-left:22px} .ai-waste li{margin-bottom:8px} .ai-waste p{margin:2px 0 0;font-size:13px}
+.ai-next li{margin-bottom:6px} .ai-next .sub{display:block;font-size:12px}
+.aibusy{font-size:18px;font-weight:700;color:#D32F2F;animation:aiblink 1s steps(2,start) infinite}
+@keyframes aiblink{to{visibility:hidden}}
+#aiRun.busy{opacity:.5;cursor:wait}
+.detailbtn{font-size:13px;font-weight:400;margin-left:8px;vertical-align:2px}
+#grpTable tr.focusrow td{background:color-mix(in srgb,var(--accent) 14%,var(--panel)) !important;transition:background .6s}
+tr.splitrow .shopcell .sub{font-size:11px}
+.stcheck{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:0 0 10px;background:var(--panel2);font-size:13px}
+.stcheck.ok{border-color:#2BB673}
+.stcheck ul{margin:4px 0;padding-left:20px} .warnc{color:#B26A00}
+.stsum{margin:4px 0 8px;font-size:14px} .stsum .sttotal{font-size:22px}
+#txTable tr.stinst td{background:var(--panel2)}
+.panehint{font-size:12px;font-weight:400;color:var(--sub);margin-left:8px}
+.catlegend{display:flex;gap:16px;font-size:12px;color:var(--sub);margin:0 0 6px}
+.catlegend .lg-tgt{display:inline-block;width:2px;height:12px;background:var(--ink);vertical-align:-2px;margin-right:5px}
+.cbar{position:relative}
+.cbar i.over{background:#D32F2F !important}
+.cbar .ctgt{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink);margin-left:-1px;border-radius:1px}
+.cv .cover{display:block;font-style:normal;font-size:11px;font-weight:700;color:#D32F2F}
+#tabs{position:relative}
+.baknote{margin-left:auto;align-self:center;font-size:11.5px;color:var(--sub);white-space:nowrap;padding:0 2px 0 8px;flex:0 0 auto}
+.baknote.err{color:#D32F2F;font-weight:700}
+#tabs .gh-tab{display:inline-flex;align-items:center;gap:5px}
+/* ── GitHub タブ（monitor14 と同じデザイン） ── */
+.gh-wrap{max-width:620px;margin:10px auto 0}
+.gh-heading{font-size:11px;color:var(--sub);margin-bottom:14px;display:flex;justify-content:space-between;align-items:baseline}
+.gh-heading .repo-name{font-family:Consolas,monospace;color:var(--ink)}
+.gh-grid1{display:grid;grid-template-columns:1fr}
+.gh-grid1 .gh-btn{aspect-ratio:auto;height:220px;width:100%}
+.gh-btn{position:relative;aspect-ratio:1/1;background:linear-gradient(155deg,#3a3a3a 0%,#313131 55%,#2b2b2b 100%);border:.5px solid #555;border-radius:16px;cursor:pointer;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#e8e8e8;font-family:inherit;transition:transform .15s ease,border-color .2s ease,box-shadow .2s ease;box-shadow:0 6px 14px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.03)}
+.gh-btn::before{content:"";position:absolute;top:0;left:12%;right:12%;height:2px;background:linear-gradient(90deg,transparent,var(--gacc),transparent);opacity:.55}
+.gh-btn::after{content:"";position:absolute;inset:10px;border:.5px dashed rgba(255,255,255,.06);border-radius:12px;pointer-events:none}
+.gh-btn:hover{transform:translateY(-3px);border-color:var(--gacc);box-shadow:0 10px 22px rgba(0,0,0,.45),0 0 0 1px var(--gacc-dim),inset 0 1px 0 rgba(255,255,255,.05)}
+.gh-btn:active{transform:translateY(-1px) scale(.98)}
+.gh-btn:disabled{cursor:wait}
+.gh-btn.main{--gacc:#8a63d2;--gacc-dim:rgba(138,99,210,.25)}
+.gh-icon{width:40px;height:40px;display:flex;align-items:center;justify-content:center;border-radius:10px;background:rgba(255,255,255,.04);border:.5px solid rgba(255,255,255,.08)}
+.gh-icon svg{width:20px;height:20px;stroke:#8a63d2;stroke-width:2}
+.gh-label{font-size:13px;font-weight:600;letter-spacing:.3px}
+.gh-desc{font-size:10px;color:#888;text-align:center;padding:0 16px;line-height:1.5}
+.gh-meta{position:absolute;bottom:10px;left:0;right:0;display:flex;justify-content:center;align-items:center;gap:6px;font-size:9px;color:#888}
+.gh-dot{width:5px;height:5px;border-radius:50%;background:#3a3a3a;border:1px solid #555}
+.gh-dot.ok{background:#2e7d32;border-color:#2e7d32} .gh-dot.err{background:#c62828;border-color:#c62828}
+.gh-btn.pushing .gh-label::after{content:" ..."}
+.gh-progress{position:absolute;left:0;bottom:0;height:3px;width:0%;background:var(--gacc);transition:width 1.1s linear}
+.gh-btn.pushing .gh-progress{width:100%}
+.gh-toast{margin-top:16px;background:#1a3a1a;border:.5px solid #2d5c2d;color:#66bb6a;border-radius:8px;padding:8px 12px;font-size:11px;display:none;align-items:center;gap:6px;white-space:pre-wrap}
+.gh-toast.show{display:flex} .gh-toast.err{background:#3a1a1a;border-color:#5c2d2d;color:#ef9a9a}
+.gh-log{margin-top:18px;background:#3a3a3a;border:.5px solid #555;border-radius:8px;padding:9px 10px}
+.gh-log-title{font-size:10px;font-weight:600;color:#bbb;margin-bottom:6px}
+.gh-log-row{display:flex;justify-content:space-between;font-size:10px;color:#999;padding:3px 0;border-bottom:.5px solid #444;font-family:Consolas,monospace}
+.gh-log-row .commit{color:#ccc} .gh-log-row .sha{color:#888}
+.gh-log-commit{border-bottom:.5px solid #444;padding:2px 0} .gh-log-commit:last-child{border-bottom:none}
+.gh-log-commit .gh-log-row{border-bottom:none;padding:2px 0}
+.gh-log-when{color:#888;font-size:9px;margin-left:4px}
+.gh-log-files{padding:0 0 4px 14px}
+.gh-log-file{font-size:9px;color:#8a9a8a;font-family:Consolas,monospace;padding:1px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ykpi .v.yover{color:#8B1E24}
+.flagh{width:64px;text-align:center}
+.flagcell{text-align:left;white-space:nowrap}
+.flagcell label{display:inline-flex;align-items:center;gap:4px;cursor:pointer}
+.flagcell .flagchk{width:16px;height:16px;cursor:pointer;accent-color:#D32F2F}
+.flagcell .flagtxt{visibility:hidden;color:#D32F2F;font-weight:700;font-size:12px}
+.flagcell.on .flagtxt{visibility:visible}
+.flagcell.on .flagchk{outline:2px solid #D32F2F;outline-offset:1px;border-radius:3px}
+#grpTable tr.item:has(.flagcell.on) td{background:color-mix(in srgb,#D32F2F 5%,var(--panel))}
+.printitem{display:flex;justify-content:space-between;align-items:center;gap:12px;border:1px solid var(--line);border-radius:8px;padding:12px 16px;background:var(--panel2);margin-bottom:8px}
+.printitem .pt{font-size:16px;margin-right:12px} .printitem .pp{font-size:14px;color:var(--sub)}
+.footnav{margin-top:14px}
+.idealLabel.left{transform:none}
+.newtag{display:inline-block;margin-left:6px;padding:0 5px;border-radius:4px;background:#F28C28;color:#fff;font-size:10.5px;font-weight:700;line-height:16px;vertical-align:1px;letter-spacing:.3px}
+.subtabs{display:flex;gap:4px;border-bottom:2px solid var(--line);margin:0 0 10px}
+.subtabs button{font:inherit;font-size:14px;background:none;border:0;border-bottom:3px solid transparent;margin-bottom:-2px;padding:6px 14px;color:var(--sub);cursor:pointer}
+.subtabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent);font-weight:700}
+.paperarea{background:#9aa3ad;padding:16px;border-radius:8px;overflow:auto;display:flex;justify-content:center}
+.paper{position:relative;width:210mm;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.35)}
+.paper iframe{display:block;width:210mm;border:0;background:#fff}
+.pageend{position:absolute;left:0;right:0;border-top:1.5px dashed #6b7280;pointer-events:none}
+.pageend span{position:absolute;right:6px;top:2px;font-size:11px;color:#6b7280;background:#fff;padding:0 4px}
+.pageend.over{border-top-color:#D32F2F} .pageend.over span{color:#D32F2F}
+.hidden{display:none}
+@media (max-width:760px){ .grid2,.panes{grid-template-columns:1fr} .barhead .pct{font-size:32px} .hide-sm{display:none} }
+@media (prefers-reduced-motion:reduce){ *{transition:none!important} }
+</style>
+
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>Card Management</h1>
+    <span class="asof">Ver.1</span>
+  </header>
+  <div id="errBar"></div>
+  <nav class="tabs" role="tablist" id="tabs">
+    <button role="tab" data-tab="dash" aria-selected="true">ダッシュボード</button>
+    <button role="tab" data-tab="imp" aria-selected="false">取込</button>
+    <button role="tab" data-tab="list" aria-selected="false">明細</button>
+    <button role="tab" data-tab="cal" aria-selected="false">カレンダー</button>
+    <button role="tab" data-tab="month" aria-selected="false">月間分析</button>
+    <button role="tab" data-tab="year" aria-selected="false">年間分析</button>
+    <button role="tab" data-tab="past" aria-selected="false">過去比較</button>
+    <button role="tab" data-tab="ai" aria-selected="false">AI分析</button>
+    <button role="tab" data-tab="rules" aria-selected="false">ルール</button>
+    <button role="tab" data-tab="settings" aria-selected="false">設定</button>
+    <button role="tab" data-tab="print" aria-selected="false">印刷</button>
+    <button role="tab" data-tab="github" aria-selected="false" class="gh-tab"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></svg>GitHub</button>
+    <span class="baknote" id="bakNote"></span>
+  </nav>
+
+  <!-- 月の切替（ダッシュボード・取込で共通） -->
+  <div class="panel monthbar" id="monthBar">
+    <button class="mnav" id="mPrev" aria-label="前の月">◀</button>
+    <span class="mlabel" id="mLabel" aria-live="polite"></span>
+    <button class="mnav" id="mNext" aria-label="次の月">▶</button>
+    <button class="btn ghost small" id="mNow">今月</button>
+    <span class="sub" id="dbStamp"></span>
+  </div>
+
+  <!-- ダッシュボード -->
+  <section id="tab-dash">
+    <div class="panel">
+      <div class="row" style="justify-content:space-between;align-items:center">
+        <div>
+          <div class="nextpay">
+            <span class="lbl">今月利用額</span>
+            <span class="v" id="npAmt"></span>
+            <span class="sub" id="npSub"></span>
+            <span class="remainbox"><span class="lbl">残金</span> <b id="npRemain"></b><span class="sub" id="npRemainSub"></span></span>
+            <span class="nppct" id="npPct"></span>
+          </div>
+          <div class="scroll"><table class="billtbl" id="billTable" style="width:100%"><thead><tr><th>カード</th><th>締め</th><th class="num">先々月（締め済み）</th><th class="num">先月（締め済み）</th><th class="num">次回支払</th><th class="num">今月（締め前）</th></tr></thead><tbody></tbody></table></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="row" style="justify-content:space-between;margin-bottom:8px">
+        <h2 style="margin:0">月額残額</h2>
+        <span class="sub" id="wkRemainSub"></span>
+      </div>
+      <div class="remgrid" id="wkRemain"></div>
+    </div>
+
+    <div class="grid2">
+      <div class="panel">
+        <h2>カード別の利用額</h2>
+        <div class="cards" id="cardSums"></div>
+        <p class="sub" style="margin:10px 0 0">家族カード分も合算しています。集計は利用日ベースです。</p>
+      </div>
+      <div class="panel">
+        <h2 id="impTitle">重要明細</h2>
+        <div id="impBody"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 週間分析 -->
+  <!-- 週間分析は 2026-10-22 に削除 -->
+
+  <!-- 月間分析 -->
+  <section id="tab-month" class="hidden">
+    <div class="panel" id="monthHead">
+      <div class="mahead">
+        <div class="mabills">
+          <span class="mabill mabill-total" id="maBillTotal"></span>
+          <span class="mabill" id="maBillRak"></span>
+          <span class="mabill" id="maBillAeon"></span>
+        </div>
+        <div class="pdfdrops">
+          <label class="pdfdrop" id="pdfDrop" data-card="rakuten" tabindex="0">
+            <input type="file" accept=".pdf,application/pdf" multiple class="hidden" id="pdfIn">
+            <b><span class="tag rak">楽天</span> 請求書PDF</b>
+            <span class="sub">ここにドロップ／クリック</span>
+          </label>
+          <label class="pdfdrop" id="pdfDropAeon" data-card="aeon" tabindex="0">
+            <input type="file" accept=".pdf,application/pdf" multiple class="hidden" id="pdfInAeon">
+            <b><span class="tag aeon">イオン</span> 請求書PDF</b>
+            <span class="sub">ここにドロップ／クリック</span>
+          </label>
+        </div>
+      </div>
+      <div class="maverdict" id="maVerdict"></div>
+      <div class="pdfmsg" id="pdfMsg"></div>
+      <label class="malbl">タイトル <span class="sub">（20文字まで）</span></label>
+      <input id="maNote" class="mtitle" maxlength="20" placeholder="この月をひとことで（例：旅行で外食が多かった）">
+      <label class="malbl">コメント</label>
+      <textarea id="maComment" class="mnote" rows="3" placeholder="この月の特徴的なことなどを自由に書けます。書いたら自動で保存します。"></textarea>
+      <div class="sub mastate"><span></span><span id="maNoteState"></span></div>
+    </div>
+    <div class="panel wblock" id="monthTotal">
+      <div class="bh"><h2 style="margin:0">月間</h2>
+        <label class="tgt">月間目標 <input type="number" min="0" step="1000" id="maTotalIn"> 円 <button class="btn small" id="maTotalSave">保存</button></label></div>
+      <div class="barhead"><span class="pct" id="mPct"></span><span class="nums" id="mNums"></span><span class="mstate" id="mState"></span><span class="remain" id="mRemain"></span></div>
+      <div class="mainbar"><div class="bar" id="mBar"></div><div class="ticks" id="mTicks"></div></div>
+    </div>
+    <div id="monthBlocks"></div>
+    <div class="panel">
+      <div class="row" style="justify-content:space-between;margin-bottom:8px">
+        <h2 style="margin:0">勘定科目別の利用額</h2>
+        <span class="sub" id="catTotal"></span>
+      </div>
+      <div class="filter" id="chartFilter">
+        <button aria-pressed="true" data-f="all">すべて</button>
+        <button aria-pressed="false" data-f="rakuten">楽天</button>
+        <button aria-pressed="false" data-f="aeon">イオン</button>
+      </div>
+      <div class="catlegend" id="catLegend"></div>
+      <div class="catchart" id="catChart"></div>
+      <p class="sub" style="margin:10px 0 0">月ナビで選んだ月の明細を、区分ごとに合計しています（明細タブと同じ数え方）。</p>
+    </div>
+  </section>
+
+  <!-- 印刷（出力コーナー。今後の出力もここに並べる） -->
+  <section id="tab-print" class="hidden">
+    <div class="panel">
+      <h2 style="margin:0 0 4px">出力コーナー</h2>
+      <p class="sub" style="margin:0 0 10px">月ナビで選んでいる月の帳票を、A4縦1枚・白黒の PDF にします。「プレビュー」で、印刷しなくても同じレイアウトで中身を見られます。できた PDF は自動で開くので、そこから印刷してください（PDFは print フォルダに残ります）。</p>
+      <div class="subtabs" id="printTabs" role="tablist"></div>
+      <div id="printList"></div>
+      <div id="printMsg"></div>
+    </div>
+    <div class="panel previewwrap hidden" id="printPreview">
+      <div class="row" style="justify-content:space-between;margin-bottom:8px"><h2 style="margin:0" id="previewTitle">プレビュー</h2>
+        <button class="btn ghost small" id="previewClose">閉じる</button></div>
+      <div class="paperarea"><div class="paper" id="paper"><iframe id="previewFrame" title="印刷のプレビュー"></iframe><div class="pageend" id="pageEnd"><span>ここまでが1枚目（A4）</span></div></div></div>
+    </div>
+  </section>
+
+  <!-- GitHub（monitor14 と同じ：add → commit → push） -->
+  <section id="tab-github" class="hidden">
+    <div class="gh-wrap">
+      <div class="gh-heading"><span>バックアップ操作</span><span class="repo-name" id="ghRepo">card_management</span></div>
+      <div class="gh-grid1">
+        <button class="gh-btn main" id="btnGh">
+          <div class="gh-icon"><svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg></div>
+          <div class="gh-label">Card ManagementをPUSH</div>
+          <div class="gh-desc">プログラム一式（.py・.html・.bat など）を<br>リポジトリに反映（パスワード・明細は除く）</div>
+          <div class="gh-meta" id="metaGh"><span class="gh-dot" id="dotGh"></span><span> 最終: 読み込み中…</span></div>
+          <div class="gh-progress"></div>
+        </button>
+      </div>
+      <div class="gh-toast" id="toastGh"></div>
+      <div class="gh-log">
+        <div class="gh-log-title">直近のPUSH履歴</div>
+        <div id="gh-log-rows"><div class="gh-log-row"><span class="commit">読み込み中…</span><span class="sha"></span></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 設定 -->
+  <section id="tab-settings" class="hidden">
+    <div class="setmsg" id="setMsg"></div>
+    <div class="setgrid">
+      <div class="panel set wide">
+        <h2><span class="no">1</span>目標金額</h2>
+        <p class="desc">「毎月の初期値」は、目標を入れていない月に使われます。「比率」を入れた区分は、全体の初期値×比率で自動で計算します（空欄なら金額を直接入れます）。「この月の目標」は上の◀▶で選んだ月だけに効きます（空欄なら初期値）。</p>
+        <div class="scroll"><table id="setTargets"><thead><tr><th>区分</th><th class="num">比率</th><th class="num">毎月の初期値</th><th class="num" id="setTargetsYm">この月の目標</th><th>備考</th></tr></thead><tbody></tbody></table></div>
+        <div class="row" style="margin-top:10px"><button class="btn" id="setTargetsSave">目標を保存</button><span class="sub" id="setTargetsNote"></span></div>
+      </div>
+      <div class="panel set">
+        <h2><span class="no">2</span>繰越</h2>
+        <p class="desc">月が替わったら繰越はリセットします。月の目標は、毎月ここで決めた金額から始まります。</p>
+      </div>
+      <div class="panel set">
+        <h2><span class="no">3</span>重要タグの金額</h2>
+        <p class="desc">1件の金額がこの金額以上の明細に、タグを付けてダッシュボードに出します。</p>
+        <label class="opt">重要 <input type="number" min="0" step="1000" id="setImp"> 円以上</label>
+        <label class="opt">最重要 <input type="number" min="0" step="1000" id="setTop"> 円以上</label>
+        <div class="row" style="margin-top:6px"><button class="btn small" id="setImpSave">保存</button></div>
+      </div>
+      <div class="panel set">
+        <h2><span class="no">4</span>分析に出す科目</h2>
+        <p class="desc">月間分析・年間分析・月額残額に出す科目と、その並び順です。</p>
+        <div id="setAnalysis"></div>
+      </div>
+      <div class="panel set">
+        <h2><span class="no">5</span>区分の管理</h2>
+        <p class="desc">名前を書き換えると、ルール・目標・分析の表示もまとめて変わります。▲▼で並び順（区分の選択肢の順）を変えます。</p>
+        <div id="setCats"></div>
+        <div class="row" style="margin-top:8px"><input type="text" id="setCatNew" placeholder="新しい区分の名前"><button class="btn small" id="setCatAdd">区分を追加</button></div>
+      </div>
+      <div class="panel set">
+        <h2><span class="no">6</span>データの保管</h2>
+        <p class="desc">ルール・目標・メモ・取込データをまとめて書き出し、別の環境やバックアップから読み込めます。</p>
+        <div class="row"><button class="btn small" id="setExport">書き出す</button><button class="btn ghost small" id="setCopy">コピー</button></div>
+        <textarea id="setExportBox" readonly placeholder="「書き出す」を押すと、ここに内容が出ます"></textarea>
+        <textarea id="setImportBox" placeholder="バックアップの内容を貼り付けてください" style="margin-top:8px"></textarea>
+        <div class="row" style="margin-top:6px"><button class="btn small" id="setImport">読み込む</button><button class="btn ghost small" id="setReset">全データを消す</button></div>
+      </div>
+      <div class="panel set">
+        <h2><span class="no">7</span>表示</h2>
+        <p class="desc">画面の明るさを選びます。</p>
+        <label class="opt"><input type="radio" name="setTheme" value="light"> ライト（標準・シルバー系）</label>
+        <label class="opt"><input type="radio" name="setTheme" value="dark"> ダーク</label>
+      </div>
+    </div>
+  </section>
+
+  <!-- ルール -->
+  <section id="tab-rules" class="hidden">
+    <div class="panel">
+      <div class="row" style="justify-content:space-between;margin-bottom:8px">
+        <h2 style="margin:0">仕分けのルール</h2>
+        <span class="sub" id="ruleCount"></span>
+      </div>
+      <p class="sub" style="margin:0 0 8px">上から順に照合し、最初に一致したルールで区分を決めます。照合は正規化した店名に対する部分一致です。件数・金額は全期間の集計です。</p>
+      <div class="paneMsg" id="ruleMsg"></div>
+      <div class="scroll"><table class="rtbl" id="ruleTable"><thead><tr><th class="num">順</th><th>ID</th><th>照合する文字</th><th>区分</th><th>種類</th><th class="num">件数</th><th class="num">金額</th></tr></thead><tbody></tbody></table></div>
+    </div>
+    <div class="panel">
+      <div class="row" style="justify-content:space-between;margin-bottom:8px">
+        <h2 style="margin:0">明細（区分を選んで変更できます）</h2>
+        <span class="sub" id="ruleListTotal"></span>
+      </div>
+      <div class="row" style="margin:0 0 8px;gap:16px">
+        <span class="sub">区分を変えたとき：</span>
+        <label class="ctl"><input type="radio" name="fixMode" value="rule"> 同じ店すべて（ルールを先頭に追加）</label>
+        <label class="ctl"><input type="radio" name="fixMode" value="one" checked> イレギュラー処理（手動でこの明細だけ変更）</label>
+      </div>
+      <p class="sub" style="margin:0 0 8px">「イレギュラー処理」は、Amazonのように中身が毎回違う店に使います。変更した明細には「手動」の印が付き、ルールより優先されます。「解除」でルールの区分に戻ります。</p>
+      <div class="filter" id="ruleFilter">
+        <button aria-pressed="true" data-f="all">すべて</button>
+        <button aria-pressed="false" data-f="rakuten">楽天</button>
+        <button aria-pressed="false" data-f="aeon">イオン</button>
+      </div>
+      <div class="scroll"><table class="grp" id="ruleGrp"><thead><tr><th>科目／利用日</th><th>カード</th><th>店名</th><th>区分</th><th class="num">金額</th><th style="width:26%">メモ</th></tr></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- カレンダー -->
+  <section id="tab-cal" class="hidden">
+    <div class="panel">
+      <div class="calhead">
+        <h2 style="margin:0;font-size:20px" id="calTitle">利用カレンダー</h2>
+        <div class="calsum" id="calSum"></div>
+      </div>
+      <p class="sub" style="margin:0 0 4px">楽天とイオンを合計して表示します。1万円を超えた日はホワイトイエロー、2万円を超えた日はダークレッドで表示します。件数の右の「詳細」を押すと、その日の明細が下に出ます。</p>
+      <div class="calmemo"><label for="calMemo">メモ</label><input id="calMemo" maxlength="100" placeholder="気になったことを1行で（例：10/4のクリーマは誕生日プレゼント）"><span class="sub" id="calMemoState"></span></div>
+      <div class="scroll"><table class="mn-cal" id="calTable"><thead><tr><th>月</th><th>火</th><th>水</th><th>木</th><th>金</th><th class="sat">土</th><th class="sun">日</th></tr></thead><tbody></tbody></table></div>
+      <div class="mn-kpis" id="calKpis"></div>
+    </div>
+    <div class="panel hidden" id="calDay"></div>
+  </section>
+
+  <!-- 年間分析 -->
+  <section id="tab-year" class="hidden">
+    <div class="panel ynav">
+      <button class="mnav" id="yPrev" aria-label="前の年">◀</button>
+      <span class="ylab" id="yLabel"></span>
+      <button class="mnav" id="yNext" aria-label="次の年">▶</button>
+      <button class="btn ghost small" id="yNow">今年</button>
+      <span class="sub" id="yStamp" style="margin-left:auto"></span>
+    </div>
+    <div class="panel"><h2 id="yKpiTitle">年のまとめ</h2><div class="ykpis" id="yKpis"></div></div>
+    <div class="panel">
+      <div class="row" style="justify-content:space-between;margin-bottom:6px"><h2 style="margin:0">予算の達成表</h2>
+        <div class="band"><i style="background:#7B5CD6"></i>0〜30％<i style="background:#2F8FE0"></i>30〜50<i style="background:#2BB673"></i>50〜70<i style="background:#F2C230"></i>70〜85<i style="background:#E5484D"></i>85〜100<i style="background:repeating-linear-gradient(-45deg,#E5484D 0 4px,#555A60 4px 5px)"></i>100〜149％<i style="background:repeating-linear-gradient(-45deg,#8B1E24 0 4px,#555A60 4px 5px)"></i>150％以上（禁止エリア）</div></div>
+      <div class="scroll"><table class="ym-tbl" id="yTable"><thead></thead><tbody></tbody></table></div>
+      <p class="note">マスを押すと、月間分析タブのその月に移ります。点線のマスはまだ来ていない月、「—」はデータの無い月です。グレーの斜線は予算を超えた月（禁止エリア）です。支払額の「請求額」は、カード会社の請求額の履歴を取り込んだ月です。</p>
+    </div>
+    <div class="panel">
+      <div class="yc-head"><h2 style="margin:0" id="yChartTitle">月別の利用額</h2>
+        <div class="yc-tog" id="yChartTog"><button data-v="use">利用額</button><button data-v="pay">引き落とし額</button></div></div>
+      <div class="yc-wrap" id="yChart"></div>
+      <div class="yc-leg"><span><i style="background:#A4D65E"></i>楽天</span><span><i style="background:var(--aeon)"></i>イオン</span><span>点線：全体の予算</span><span>右上の切替で「引き落とし額」（口座から落ちる月）に変わります</span></div>
+    </div>
+    <div class="panel"><h2>科目別の推移</h2>
+      <div class="sm-ms"><div></div><div><span>1月</span><span>2月</span><span>3月</span><span>4月</span><span>5月</span><span>6月</span><span>7月</span><span>8月</span><span>9月</span><span>10月</span><span>11月</span><span>12月</span></div><div style="text-align:right">年計</div></div>
+      <div id="ySmall"></div>
+      <p class="note">棒は各月の利用額、点線はその科目の月間目標です。目標以下の月はライトブルー、目標を超えた月はダークレッドの棒になります。</p>
+    </div>
+  </section>
+
+  <!-- 過去比較 -->
+  <section id="tab-past" class="hidden">
+    <div class="panel"><div class="row" style="justify-content:space-between">
+      <h2 style="margin:0" id="pastTitle">過去比較</h2><div class="pastleg" id="pastLeg"></div></div>
+      <p class="sub" style="margin:6px 0 0">年ごとに色を変えた折れ線で、月ごとの利用額を比べます。点線は今年の目標です。下の数字は、前の年と同じ月どうし（両方にデータがあり、締まった月）の合計の増減です。今月は途中なので比べません。</p>
+    </div>
+    <div id="pastCharts"></div>
+  </section>
+
+  <!-- AI分析 -->
+  <section id="tab-ai" class="hidden">
+    <div class="panel">
+      <div class="row" style="justify-content:space-between;align-items:center">
+        <div><h2 style="margin:0" id="aiTitle">AI分析</h2><span class="sub" id="aiStamp"></span></div>
+        <div class="row" style="gap:12px;align-items:center"><span class="aibusy hidden" id="aiBusy">分析中！</span><button class="btn" id="aiRun">AI分析</button></div>
+      </div>
+      <p class="sub" style="margin:8px 0 0">月ナビで選んだ月の明細を、勘定科目ごとに見て、無駄遣いの候補と来月への提案を出します。金額・回数・％はアプリが計算し、AI（Claude）は読み解きだけをします。
+      分析した結果は保存され、次からはタブを開くとすぐに出ます。分析のたびに、その月の明細（日付・店名・金額・区分・メモ）が Anthropic に送られ、1回あたり数円〜十数円の利用料がかかります。</p>
+      <div id="aiMsg"></div>
+    </div>
+    <div id="aiBody"></div>
+  </section>
+
+  <!-- 明細 -->
+  <section id="tab-list" class="hidden">
+    <div class="panel">
+      <div class="row" style="justify-content:space-between;margin-bottom:8px">
+        <h2 style="margin:0">勘定科目別の明細</h2>
+        <span class="sub" id="listTotal"></span>
+      </div>
+      <div class="filter" id="listFilter">
+        <button aria-pressed="true" data-f="all">すべて</button>
+        <button aria-pressed="false" data-f="rakuten">楽天</button>
+        <button aria-pressed="false" data-f="aeon">イオン</button>
+      </div>
+      <div id="listMsg"></div>
+      <p class="sub" style="margin:4px 0 6px">店名や金額が間違っているときは、店名の横の「直す」から直せます。</p>
+      <div class="scroll"><table class="grp" id="grpTable"><thead><tr><th>科目／利用日</th><th>カード</th><th>店名</th><th>区分</th><th class="flagh">注目</th><th class="num">金額</th><th style="width:24%">メモ</th></tr></thead><tbody></tbody></table></div>
+    </div>
+    <div class="panel">
+      <div class="row" style="justify-content:space-between;margin-bottom:8px">
+        <h2 style="margin:0">店名で検索</h2><span class="sub" id="searchTotal"></span>
+      </div>
+      <div class="stags" id="searchTags"></div>
+      <div class="row" style="gap:8px;margin-bottom:6px;flex-wrap:wrap">
+        <input id="searchQ" class="searchq" placeholder="店名の一部を入れて検索（例：アマゾン、ヤマダストア）" aria-label="店名で検索">
+        <label class="ctl">期間 <select id="searchFrom" aria-label="開始月"></select> 〜 <select id="searchTo" aria-label="終了月"></select></label>
+        <button class="btn small" id="searchBtn">検索</button>
+        <button class="btn ghost small" id="searchClear">クリア</button>
+        <button class="btn ghost small" id="searchTagAdd" title="いま入れている店名をタグにする">＋タグに追加</button>
+      </div>
+      <div class="row" style="gap:14px;margin-bottom:6px">
+        <span class="sub">区分を変えるとき：</span>
+        <label class="ctl"><input type="radio" name="searchMode" value="rule" checked> 同じ店すべて（ルールを追加）</label>
+        <label class="ctl"><input type="radio" name="searchMode" value="one"> イレギュラー処理（手動でこの明細だけ変更）</label>
+      </div>
+      <p class="sub" style="margin:0 0 8px">店名だけを対象に探します。全角と半角、大文字と小文字、横棒の文字（- － ー など）の違いは区別しません。期間は月で選べます（はじめは今月）。</p>
+      <div id="searchMsg"></div>
+      <div class="scroll"><table class="grp" id="searchTbl"><thead><tr><th>科目／利用日</th><th>カード</th><th>店名</th><th>区分</th><th class="num">金額</th><th style="width:26%">メモ</th></tr></thead><tbody><tr><td colspan="6" class="sub">店名を入れて「検索」を押してください。</td></tr></tbody></table></div>
+    </div>
+    <div class="panel">
+      <h2 style="margin:0 0 4px">この月のタイトル・コメント</h2>
+      <p class="sub" style="margin:0 0 4px">月間分析のタイトル・コメントと同じものです。どちらで書いても、同じものが変わります（書いたら自動で保存）。</p>
+      <label class="malbl">タイトル <span class="sub">（20文字まで）</span></label>
+      <input id="lsNote" class="mtitle" maxlength="20" placeholder="この月をひとことで（例：旅行で外食が多かった）">
+      <label class="malbl">コメント</label>
+      <textarea id="lsComment" class="mnote" rows="3" placeholder="この月の特徴的なことなどを自由に書けます。"></textarea>
+      <div class="sub mastate"><span></span><span id="lsNoteState"></span></div>
+    </div>
+  </section>
+
+  <!-- 取込 -->
+  <section id="tab-imp" class="hidden">
+    <div class="panes">
+      <div class="panel pane" data-card="rakuten">
+        <h2><span class="tag rak">楽天</span>楽天カード <button class="btn ghost small scanbtn" data-scan="rakuten" title="普段のブラウザで e-NAVI の明細ページを開いてから押す（画面を撮って読み取ります）">スキャン</button><button class="btn ghost small clipbtn" data-clip="rakuten" title="e-NAVIの明細ページで Ctrl+A → Ctrl+C してから押す">コピペ</button><span class="panehint">先に画面を Ctrl+A → Ctrl+C</span></h2>
+        <label class="drop" tabindex="0">
+          <input type="file" accept=".csv,.txt,text/csv,text/plain" class="hidden">
+          <p><b>ここにファイルをドロップ</b></p>
+          <p class="sub">またはクリックして選択</p>
+        </label>
+        <div class="meta"></div>
+        <div class="paneMsg"></div>
+      </div>
+      <div class="panel pane" data-card="aeon">
+        <h2><span class="tag aeon">イオン</span>イオンカード <button class="btn ghost small scanbtn" data-scan="aeon" title="普段のブラウザで暮らしのマネーサイトの明細ページを開いてから押す（画面を撮って読み取ります）">スキャン</button><button class="btn ghost small clipbtn" data-clip="aeon" title="暮らしのマネーサイトの明細ページで Ctrl+A → Ctrl+C してから押す">コピペ</button><span class="panehint">先に画面を Ctrl+A → Ctrl+C</span></h2>
+        <label class="drop" tabindex="0">
+          <input type="file" accept=".csv,.txt,text/csv,text/plain" class="hidden">
+          <p><b>ここにファイルをドロップ</b></p>
+          <p class="sub">またはクリックして選択</p>
+        </label>
+        <div class="meta"></div>
+        <div class="paneMsg"></div>
+      </div>
+    </div>
+
+    <div class="panel preview hidden" id="scanPanel"></div>
+    <div class="panel preview hidden" id="preview"></div>
+
+    <div class="panel">
+      <h2>取込済みの明細（カード会社の明細と同じ一覧）</h2>
+      <div class="row" style="gap:12px;flex-wrap:wrap;margin-bottom:6px">
+        <div class="filter" id="txFilter">
+          <button aria-pressed="true" data-f="rakuten">楽天</button>
+          <button aria-pressed="false" data-f="aeon">イオン</button>
+        </div>
+        <div class="row" style="gap:6px"><button class="btn ghost small" id="stPrev">◀</button><b id="stLabel"></b><button class="btn ghost small" id="stNext">▶</button></div>
+        <button class="btn small" id="stCheck" title="カード会社の明細ページで Ctrl+A → Ctrl+C してから押す（取り込みはしません）">ページと照合</button>
+      </div>
+      <p class="sub" style="margin:0 0 6px">カード会社の明細ページと同じ並び・書き方です。ページと見比べて、1件も漏れずに取り込めたかを確かめられます。分割払いは、その月の支払額を合計に入れます。</p>
+      <div class="stsum" id="txCount"></div>
+      <div id="stCheckOut"></div>
+      <div class="scroll"><table id="txTable"><thead></thead><tbody></tbody></table></div>
+    </div>
+
+    <div class="panel">
+      <h2>重複削除ログ</h2>
+      <p class="sub" style="margin:0 0 8px">同じ日・同じ店・同じ金額で本当に2回使ったときは「復元」で戻せます。復元した明細は、次の取込で再び削除されません。</p>
+      <div class="scroll"><table id="dupTable"><thead><tr><th>利用日</th><th>カード</th><th>店名</th><th class="num">金額</th><th class="hide-sm">削除日時</th><th></th></tr></thead><tbody></tbody></table></div>
+    </div>
+
+    <div class="panel">
+      <div class="row" style="justify-content:space-between;margin-bottom:6px">
+        <h2 style="margin:0">取込結果</h2>
+      </div>
+      <p class="sub" style="margin:0 0 8px">取込は置き換え方式です。ファイルに入っている期間の、そのカードの明細をいったん外し、ファイルの内容で入れ替えます。メモと手動修正は、同じ明細に引き継ぎます。</p>
+      <div class="scroll"><table id="logTable"><thead><tr><th>取込日時</th><th>カード</th><th>ファイル</th><th class="num">登録</th><th class="num">置き換えで外した</th><th class="num">ファイル内の重複</th><th class="num">エラー</th></tr></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+
+  <div class="panel monthbar footnav" id="footNav">
+    <button class="mnav" id="fPrev" aria-label="前の月">◀</button>
+    <span class="mlabel" id="fLabel"></span>
+    <button class="mnav" id="fNext" aria-label="次の月">▶</button>
+    <button class="btn ghost small" id="fNow">今月</button>
+    <span class="sub" id="fStamp"></span>
+  </div>
+  <div class="foot">
+    <span>データはこのパソコンのDB「card_management」に保存されます。</span>
+    <span>初期化は「設定」タブの「6 データの保管」にあります。</span>
+  </div>
+</div>
+
+
+<script>
+/* ===== 表示だけを受け持つ JS（計算・判定は Python の card_logic.py） ===== */
+const CARDS = { rakuten: '楽天', aeon: 'イオン' };
+const U = {
+  yen: n => (n < 0 ? '−¥' : '¥') + Math.abs(Math.round(n)).toLocaleString('ja-JP'),
+  esc: s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),
+  wd: ['日','月','火','水','木','金','土'],
+  md: d => `${Number(d.slice(5,7))}/${Number(d.slice(8,10))}`,
+  mdw: d => `${U.md(d)}（${U.wd[new Date(d + 'T00:00:00Z').getUTCDay()]}）`,
+  slash: d => d ? d.replaceAll('-', '/') : '',
+  ymLabel: ym => `${ym.slice(0,4)}年${Number(ym.slice(5))}月`
+};
+const $ = s => document.querySelector(s);
+const tagCard = c => `<span class="tag ${c === 'rakuten' ? 'rak' : 'aeon'}">${CARDS[c]}</span>`;
+const colorOf = c => c === 'forbid2' ? '#8B1E24' : (c === 'forbid' ? '#D32F2F' : c);   // 100〜149％レッド、150％以上ダークレッド
+const pctText = p => p >= 999 ? '目標0円' : Math.round(p) + '％';
+
+/* ── Python との連絡（Qt の窓では QWebChannel、確認用ブラウザでは /api） ── */
+let bridge = null;
+function api(fn, args) {
+  const req = JSON.stringify({ fn, args: args || {} });
+  return new Promise((resolve, reject) => {
+    const done = txt => { let o; try { o = JSON.parse(txt); } catch (e) { return reject('応答が読めません'); }
+      if (o.ok) resolve(o.data); else { showError(o.error); reject(o.error); } };
+    if (bridge) bridge.api(req, done);
+    else fetch('/api', { method: 'POST', body: req }).then(r => r.text()).then(done, e => { showError(String(e)); reject(e); });
+  });
+}
+function showError(msg) {
+  const el = $('#errBar'); if (!el) return;
+  el.innerHTML = msg ? `<div class="msg err">エラー：${U.esc(msg)}<br>このメッセージと、黒い画面に出た文字を送ってください。</div>` : '';
+}
+
+let state = { tab: 'dash', ym: null, txf: 'rakuten', listf: 'all', cat: null, wk: null, wkYm: null, lastRule: null };
+
+/* ── レインボーバー（Python が返した塗り分けをそのまま描く） ── */
+function barHtml(bar, label = true) {
+  const X = p => (p / 150 * 100) + '%';
+  let h = '<div class="track"></div>' + bar.segs.map(s => `<div class="seg" style="left:${X(s.from)};width:${X(s.to - s.from)};background:${s.color};${s.from === 0 ? 'border-radius:6px 0 0 6px;' : ''}"></div>`).join('');
+  h += '<div class="forbidzone"></div>';
+  if (bar.over !== null && bar.over !== undefined) h += `<div class="over${bar.over_level === 2 ? ' lv2' : ''}" style="width:${X(bar.over - 100)}"></div>`;
+  if (bar.ideal !== null && bar.ideal !== undefined && bar.ideal >= 0 && bar.ideal < 100)   // 月の最初の4日は0％の位置（4日遅れのため）
+    h += `<div class="ideal" style="left:${X(bar.ideal)}"></div><div class="idealLabel${bar.ideal < 8 ? ' left' : ''}" style="left:${X(bar.ideal)}">今日の理想ライン</div>`;
+  if (label && bar.over !== null && bar.over !== undefined) h += '<div class="forbidLabel">禁止エリア</div>';
+  return h;
+}
+function ticksHtml() { const X = p => (p / 150 * 100) + '%'; return [0, 30, 50, 70, 85, 100, 150].map(p => `<span style="left:${X(p)}">${p}${p === 100 ? '％' : ''}</span>`).join(''); }
+const blankBar = { segs: [], over: null, ideal: null };
+
+/* ── 本日と今月の残り日数（月ナビ・年のナビの右） ── */
+function todayHtml(d, left) {
+  const w = U.wd[new Date(d + 'T00:00:00Z').getUTCDay()];
+  return `本日 <b>${U.slash(d)}（${w}）</b>　残り <b>${left}日</b>`;
+}
+
+/* ── 月ナビ（全タブ共通） ── */
+async function renderNav(step) {
+  const n = await api('nav', { ym: state.ym, step: step || 0 });
+  state.ym = n.ym;
+  $('#mLabel').textContent = U.ymLabel(n.ym);
+  $('#mPrev').disabled = !n.has_prev; $('#mNext').disabled = !n.has_next;
+  $('#dbStamp').innerHTML = todayHtml(n.today, n.days_left);
+  $('#fLabel').textContent = U.ymLabel(n.ym);                       // 画面の一番下の月ナビも同じ表示
+  $('#fPrev').disabled = !n.has_prev; $('#fNext').disabled = !n.has_next;
+  $('#fStamp').innerHTML = todayHtml(n.today, n.days_left);
+  const bk = n.backup || {}, bn = $('#bakNote');                     // タブの行の右端「バックアップ更新」
+  bn.textContent = bk.text || ''; bn.classList.toggle('err', bk.ok === false); bn.classList.toggle('hidden', !bk.text);
+  document.documentElement.dataset.theme = n.theme === 'dark' ? 'dark' : 'light';
+}
+
+/* ── ダッシュボード ── */
+async function renderDash() {
+  const d = await api('dashboard', { ym: state.ym }), M = d.month, cn = d.carry_note;
+  const S = d.stmt, rng = x => `${U.md(x.start)}〜${U.md(x.end)}`;
+  const PL = d.plain;                                              // 月間分析の「月間」と同じ数字
+  $('#npAmt').textContent = U.yen(PL.actual);
+  $('#npSub').textContent = `目標 ${U.yen(PL.target)}`;
+  $('#npRemain').textContent = U.yen(PL.remain); $('#npRemain').className = PL.remain < 0 ? 'neg' : '';
+  $('#npRemainSub').textContent = `予算 ${U.yen(PL.target)}`;
+  $('#npPct').textContent = pctText(PL.pct); $('#npPct').style.color = colorOf(PL.color);
+  const bill = (x, label) => x.amount == null ? `<b>---</b><div class="sub">${U.ymLabel(x.ym)}分は未取込</div>`
+                                            : `<b>${U.yen(x.amount)}</b><div class="sub">${U.mdw(x.pay_date)}払い</div>`;
+  $('#billTable tbody').innerHTML = Object.keys(CARDS).map(c => { const x = S.cards[c];
+    return `<tr><td>${tagCard(c)}</td><td class="sub">${c === 'rakuten' ? '末日締め' : '10日締め'}</td>
+      <td class="num">${bill(x.prev2)}</td>
+      <td class="num">${bill(x.prev)}</td>
+      <td class="num">${bill(x.next)}</td>
+      <td class="num">${U.yen(x.cur.amount)}<div class="sub">${rng(x.cur)}</div></td></tr>`; }).join('');
+  if (!d.tiles.length) { $('#wkRemainSub').textContent = ''; $('#wkRemain').innerHTML = '<p class="sub" style="margin:0">設定の「分析に出す科目」で科目を選んでください。</p>'; }
+  else {
+    $('#wkRemainSub').textContent = `${U.ymLabel(d.ym)}　月の目標 − 利用`;
+    $('#wkRemain').style.setProperty('--n', Math.min(6, d.tiles.length));   // 1段に6個まで（多いときは次の段へ）
+    $('#wkRemain').innerHTML = d.tiles.map(t => { const fut = t.state === 'future';
+      return `<div class="remtile"><div class="nm">${U.esc(t.cat)}</div><div class="v ${!fut && t.remain < 0 ? 'neg' : ''}">${fut ? '—' : U.yen(t.remain)}</div>
+        <div class="d">目標 ${U.yen(t.target)} ／ 利用 ${fut ? '—' : U.yen(t.actual)}${fut ? '' : `　<b style="color:${colorOf(t.color)}">${pctText(t.pct)}</b>`}</div></div>`; }).join(''); }
+  $('#cardSums').innerHTML = M.by_card.map(c => `<div class="cardsum"><span>${tagCard(c.card)} <span class="sub">${c.n}件</span></span><span class="v">${U.yen(c.sum)}</span></div>`).join('')
+    + `<div class="cardsum"><span>合計</span><span class="v">${U.yen(M.actual)}</span></div>`;
+  const I = d.important;
+  $('#impTitle').textContent = `重要明細（${I.threshold.toLocaleString('ja-JP')}円以上）`;
+  const rowsOf = list => `<div class="scroll"><table><tbody>${list.map(t => `<tr><td>${U.md(t.date)}</td><td>${tagCard(t.card)}</td><td>${U.esc(t.shop)}</td><td class="num">${t.level ? `<span class="tag imp">${t.level}</span> ` : ''}${U.yen(t.amount)}</td></tr>`).join('')}</tbody></table></div>`;
+  $('#impBody').innerHTML = (I.tagged.length ? rowsOf(I.tagged) : `<p style="margin:0 0 10px">この月に${I.threshold.toLocaleString('ja-JP')}円以上の明細はありません。</p>`)
+    + (I.largest.length ? `<p class="sub" style="margin:12px 0 4px">金額の大きい明細（上位5件）</p>${rowsOf(I.largest.map(t => ({ ...t, level: null })))}` : '');
+}
+
+/* ── 月間（全体）のバー：月間分析タブ ── */
+function fillMonthPanel(M) {
+  const P = M.plain || M;                                          // 繰越を入れない、設定の目標で見る
+  if (document.activeElement !== $('#maTotalIn')) $('#maTotalIn').value = P.target;
+  $('#mPct').textContent = pctText(P.pct); $('#mPct').style.color = colorOf(P.color);
+  $('#mNums').innerHTML = `利用<b class="bigamt">${U.yen(P.actual)}</b>　／ 目標 <b>${U.yen(P.target)}</b>`;
+  const rm = $('#mRemain');                                        // 各ブロックと同じ形：残り（大きく）、その下に あと○円/日
+  rm.className = 'remain' + (P.remain < 0 ? ' neg' : '');
+  rm.innerHTML = `残り<b>${U.yen(P.remain)}</b>${P.per_day ? `<span class="perday">${perDayHtml(P.per_day)}</span>` : ''}`;
+  $('#mBar').innerHTML = barHtml(P.bar); $('#mTicks').innerHTML = ticksHtml();
+}
+/* ── 選んだ週のバーと全週の一覧：週間分析タブ ── */
+
+/* ── 年間分析 ── */
+function yCell(x, ym) {
+  if (x.state === 'future') return '<td class="ym-cell ym-fut">—</td>';
+  if (x.state === 'none') return '<td class="ym-cell ym-none">—</td>';
+  if (x.state === 'notgt') return `<td class="ym-cell ym-notgt clk" data-ym="${ym}"><b>目標なし</b><small>${U.yen(x.act)}</small></td>`;
+  if (x.over) return `<td class="ym-cell ym-over${x.over2 ? ' ym-over2' : ''} clk" data-ym="${ym}"><b>${pctText(x.pct)}</b><small>${U.yen(x.act)}</small></td>`;
+  return `<td class="ym-cell clk" data-ym="${ym}" style="background:color-mix(in srgb,${x.color} 22%,var(--panel))"><b style="color:${x.color}">${pctText(x.pct)}</b><small>${U.yen(x.act)}</small></td>`;
+}
+function yYear(c) {
+  const mt = c.month_target > 0 ? U.yen(c.month_target) : '—';                 // 設定タブの月の目標額
+  return c.pct === null ? `<td class="ym-cell ym-year" title="利用 ${U.yen(c.act)}"><b>目標なし</b><small>${mt}</small></td>`
+                        : `<td class="ym-cell ym-year" title="利用 ${U.yen(c.act)}"><b>${pctText(c.pct)}</b><small>${mt}</small></td>`;
+}
+async function renderYear(step) {
+  const y = await api('year', { year: state.yr, step: step || 0 });
+  state.yr = y.year;
+  $('#yLabel').textContent = `${y.year}年`;
+  $('#yPrev').disabled = !y.has_prev; $('#yNext').disabled = !y.has_next;
+  $('#yStamp').innerHTML = todayHtml(y.today, y.days_left);
+  const k = y.kpi;
+  const R = y.rolling;
+  $('#yKpiTitle').textContent = `科目ごとの12か月分の平均（${U.ymLabel(R.from)}〜${U.ymLabel(R.to)}）`;
+  $('#yKpis').style.gridTemplateColumns = `repeat(${Math.max(1, Math.min(6, y.cats.length))}, minmax(0,1fr))`;   // 1段に6個まで
+  $('#yKpis').innerHTML = y.cats.map(c => `<div class="ykpi"><div class="l">${U.esc(c)}平均</div><div class="v${(((y.totals.cats || {})[c] || {}).month_target > 0 && R.avg[c] > y.totals.cats[c].month_target) ? ' yover' : ''}">${U.yen(R.avg[c])}</div><div class="s">${(() => { const mt = ((y.totals.cats || {})[c] || {}).month_target; return mt > 0 ? `目標値 ${U.yen(mt)}` : '目標値 なし'; })()}</div></div>`).join('')
+    || '<p class="sub" style="margin:0">設定の「分析に出す科目」で科目を選んでください。</p>';
+  const M = y.months;
+  $('#yTable thead').innerHTML = '<tr><th class="ym-rowh"></th>' + M.map(m => `<th>${Number(m.ym.slice(5))}月</th>`).join('') + '<th>月目標</th></tr>';
+  let rows = '<tr><th class="ym-rowh">全体</th>' + M.map(m => yCell(m.total, m.ym)).join('') + yYear(y.totals.total) + '</tr>';
+  rows += y.table_rows.map(r => { const c = r.key;
+    if (r.type === 'member') return `<tr class="ym-member"><th class="ym-rowh">${U.esc(c)}<small>共同：${U.esc(r.group)}</small></th>` + M.map(m => { const x = m.cats[c];
+        return x.state === 'future' || x.state === 'none' ? '<td class="ym-cell ym-mem">—</td>' : `<td class="ym-cell ym-mem clk" data-ym="${m.ym}">${U.yen(x.act)}</td>`; }).join('') + '<td class="ym-cell ym-mem">—</td></tr>';
+    return `<tr${r.type === 'group' ? ' class="ym-grouprow"' : ''}><th class="ym-rowh">${U.esc(c)}${r.type === 'group' ? '<small>共同枠</small>' : ''}</th>` + M.map(m => yCell(m.cats[c], m.ym)).join('') + yYear(y.totals.cats[c]) + '</tr>'; }).join('');
+  rows += '<tr class="ym-payrow"><th class="ym-rowh">支払額<small>引き落とし</small></th>' + M.map(m => m.pay
+      ? `<td class="ym-cell ym-pay${m.future ? ' ym-plan' : ''}">${U.yen(m.pay)}${m.future ? '<small>予定</small>' : (m.pay_history ? '<small>請求額</small>' : '')}</td>` : '<td class="ym-cell ym-pay">—</td>').join('')
+    + `<td class="ym-cell ym-year"><b>${U.yen(y.totals.pay)}</b></td></tr>`;
+  const short = s => s.length > 14 ? s.slice(0, 14) + '・・' : s;          // 先頭14文字
+  rows += '<tr class="ym-noterow"><th class="ym-rowh">タイトル<small>月間分析で入力</small></th>' + M.map(m => m.note
+      ? `<td class="ym-note clk" data-ym="${m.ym}" title="${U.esc(m.note)}">${U.esc(short(m.note))}</td>` : '<td class="ym-note"></td>').join('') + '<td class="ym-note"></td></tr>';
+  $('#yTable tbody').innerHTML = rows;
+  /* 月別の利用額／引き落とし額 */
+  const mode = state.ychart || 'use', key = mode === 'use' ? 'use_by_card' : 'pay_by_card';
+  $('#yChartTitle').textContent = mode === 'use' ? '月別の利用額' : '月別の引き落とし額';
+  document.querySelectorAll('#yChartTog button').forEach(b => b.classList.toggle('on', b.dataset.v === mode));
+  const sums = M.map(m => (m[key].rakuten || 0) + (m[key].aeon || 0));
+  const mx = Math.max(1, ...sums, y.budget) * 1.12, H = 240;
+  const overKey = mode === 'use' ? 'over_use' : 'over_pay';
+  const bars = M.map((m, i) => { const r = m[key].rakuten || 0, a = m[key].aeon || 0, s = sums[i], hr = r / mx * H, ha = a / mx * H, inside = hr + ha > 46;
+    const ov = m[overKey] > 0 ? `<div class="yc-over">+${U.yen(m[overKey])}</div>` : '';      // 予算を超えた月だけ
+    return `<div class="yc-col">${ov}${s && !inside ? `<div class="yc-val">${U.yen(s)}</div>` : ''}<div class="yc-stack" style="height:${hr + ha}px">${inside ? `<span class="yc-in">${U.yen(s)}</span>` : ''}<i class="yc-aeon" style="height:${ha}px"></i><i class="yc-rak" style="height:${hr}px"></i></div><div class="yc-m">${Number(m.ym.slice(5))}月</div></div>`; }).join('');
+  $('#yChart').innerHTML = `<div class="yc-budget" style="top:${H - y.budget / mx * H + 22}px"><span>全体の予算 ${U.yen(y.budget)}</span></div><div class="yc-bars" style="height:${H + 40}px">${bars}</div>`;
+  /* 科目別の推移 */
+  const nM = Math.max(1, k.n_months);
+  $('#ySmall').innerHTML = y.cats.map(c => {
+    const acts = M.map(m => m.cats[c].act || 0), tg = M.map(m => m.cats[c].state === 'ok' ? m.cats[c].target : 0), base = M.map(m => m.cats[c].base || 0);
+    const pos = base.filter(v => v > 0), mx2 = Math.max(1, ...acts, ...pos) * 1.15;
+    const cols = M.map((m, i) => { const ov = m.cats[c].over_amt || 0;
+      return `<div class="sm-col" title="${Number(m.ym.slice(5))}月 ${U.yen(acts[i])}">${ov > 0 ? `<span class="sm-over">+${U.yen(ov)}</span>` : ''}<i style="height:${acts[i] / mx2 * 48}px;background:${tg[i] > 0 && acts[i] > tg[i] ? '#8B1E24' : '#8EC5F0'}"></i></div>`; }).join('');
+    const line = pos.length ? `<div class="sm-tline" style="bottom:${Math.min(...pos) / mx2 * 48}px"></div>` : '<div class="sm-notgt">目標なし（設定タブで入れると点線が出ます）</div>';
+    const tot = y.totals.cats[c].act;
+    return `<div class="sm-row"><div class="sm-name">${U.esc(c)}</div><div class="sm-chart">${line}<div class="sm-cols">${cols}</div></div><div class="sm-tot"><b>${U.yen(tot)}</b><small>月平均 ${U.yen(Math.round(tot / nM))}</small></div></div>`;
+  }).join('') || '<p class="sub">設定の「分析に出す科目」で科目を選んでください。</p>';
+}
+
+/* ── 過去比較 ── */
+const PAST_COLORS = ['#2F6FD0', '#E07A1F', '#2BA05F'];          // 今年・去年・一昨年
+function lineSvg(block, years) {
+  const W = 1000, H = 260, L0 = 64, R0 = 16, T0 = 14, B0 = 30, w = W - L0 - R0, h = H - T0 - B0;
+  const vals = years.flatMap(y => block.series[y].filter(v => v !== null)).concat(block.target.filter(v => v > 0));
+  const mx = Math.max(1, ...vals) * 1.1;
+  const X = i => L0 + w * (i + 0.5) / 12, Y = v => T0 + h - v / mx * h;
+  let g = '';
+  for (let k = 0; k <= 4; k++) { const v = mx * k / 4, y = Y(v);
+    g += `<line x1="${L0}" y1="${y}" x2="${W - R0}" y2="${y}" stroke="var(--line)" stroke-width="1"/><text x="${L0 - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="var(--sub)">${Math.round(v / 1000).toLocaleString('ja-JP')}千</text>`; }
+  for (let i = 0; i < 12; i++) g += `<text x="${X(i)}" y="${H - 8}" text-anchor="middle" font-size="12" fill="var(--sub)">${i + 1}月</text>`;
+  if (block.target.some(v => v > 0)) g += `<polyline fill="none" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="6 5" opacity=".7" points="${block.target.map((v, i) => `${X(i)},${Y(v)}`).join(' ')}"/>`;
+  years.slice().reverse().forEach(y => { const ci = years.indexOf(y), s = block.series[y];
+    let seg = [], segs = [];
+    s.forEach((v, i) => { if (v === null) { if (seg.length) segs.push(seg); seg = []; } else seg.push(`${X(i)},${Y(v)}`); });
+    if (seg.length) segs.push(seg);
+    segs.forEach(p => { g += `<polyline fill="none" stroke="${PAST_COLORS[ci]}" stroke-width="${ci === 0 ? 3 : 2}" points="${p.join(' ')}"/>`; });
+    s.forEach((v, i) => { if (v !== null) g += `<circle cx="${X(i)}" cy="${Y(v)}" r="${ci === 0 ? 4 : 3}" fill="${PAST_COLORS[ci]}"><title>${y}年${i + 1}月 ${U.yen(v)}</title></circle>`; });
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="月別の利用額の折れ線">${g}</svg>`;
+}
+function pastCmpHtml(block, years) {
+  return years.map((y, i) => { const c = block.compare[y], tot = block.totals[y];
+    const cmp = c && c.months.length ? `${c.vs}年の同じ${c.months.length}か月と比べて <b class="${c.diff > 0 ? 'neg' : 'okc'}">${c.diff > 0 ? '+' : '−'}${U.yen(Math.abs(c.diff)).replace('−', '')}${c.rate !== null ? `（${c.rate > 0 ? '+' : '−'}${Math.abs(c.rate).toFixed(1)}％）` : ''}</b>` : (i < years.length - 1 ? `${years[i + 1]}年と同じ月のデータがありません` : '');
+    return `<div class="pastcmp"><span class="dot" style="background:${PAST_COLORS[i]}"></span><b>${y}年</b> 合計 ${U.yen(tot)}　<span class="sub">${cmp}</span></div>`; }).join('');
+}
+async function renderPast() {
+  const d = await api('past', {});
+  const ys = d.years;
+  $('#pastTitle').textContent = `過去比較（${ys[ys.length - 1]}年〜${ys[0]}年）`;
+  $('#pastLeg').innerHTML = ys.map((y, i) => `<span><i style="background:${PAST_COLORS[i]}"></i>${y}年</span>`).join('') + '<span><i class="tgt"></i>今年の目標</span>';
+  const blocks = [['利用全額', d.total]].concat(d.cat_order.map(c => [c, d.cats[c]]));
+  $('#pastCharts').innerHTML = blocks.map(([name, b], k) => `<div class="panel"><h2>${U.esc(name)}</h2>${lineSvg(b, ys)}${pastCmpHtml(b, ys)}</div>`).join('');
+}
+
+/* ── AI分析 ── */
+let aiWaiting = false;
+function setAiBusy(on) {                                           // 「分析中！」の点滅と、ボタンを押せなくする
+  $('#aiBusy').classList.toggle('hidden', !on);
+  const b = $('#aiRun'); if (on) b.disabled = true;
+  b.classList.toggle('busy', on);
+}
+async function waitAi() {                                          // 裏側の分析が終わるまで1秒ごとに確かめる
+  if (aiWaiting) return;
+  aiWaiting = true;
+  try {
+    for (;;) {
+      await new Promise(res => setTimeout(res, 1000));
+      const s = await api('ai_status', {});
+      if (s.running) continue;
+      const r = s.result || { ok: false, message: '分析の結果が見つかりませんでした。' };
+      setAiBusy(false);
+      $('#aiMsg').innerHTML = r.ok ? `<div class="msg ok">${U.ymLabel(r.ym)}を分析して保存しました。</div>` : `<div class="msg err">${U.esc(r.message)}</div>`;
+      break;
+    }
+  } finally { aiWaiting = false; }
+  if (state.tab === 'ai') renderAi();
+}
+const VERDICT = { good: ['良い', 'ok'], warn: ['注意', 'warn'], bad: ['使いすぎ', 'bad'] };
+function aiReportHtml(S) {
+  const R = S.report, F = S.facts || {}, units = F.units || [];
+  const yen = v => v === null || v === undefined ? '—' : U.yen(v);
+  const hist = u => Object.keys(u.history_3m || {}).sort();
+  const months = units.length ? hist(units[0]) : [];
+  return `<div class="panel ai-sum"><h2>この月のまとめ</h2><ul>${R.summary.map(s => `<li>${U.esc(s)}</li>`).join('')}</ul></div>
+    <div class="panel"><h2>直近3か月の流れ</h2><p style="margin:0 0 8px">${U.esc(R.trend)}</p>
+      <div class="scroll"><table><thead><tr><th>科目</th>${months.map(m => `<th class="num">${U.ymLabel(m)}</th>`).join('')}<th class="num">この月</th><th class="num">目標</th><th class="num">％</th></tr></thead>
+      <tbody>${units.map(u => `<tr><td>${U.esc(u.name)}</td>${months.map(m => `<td class="num">${yen(u.history_3m[m])}</td>`).join('')}<td class="num"><b>${yen(u.actual)}</b></td><td class="num">${u.target ? U.yen(u.target) : '目標なし'}</td><td class="num">${u.pct === null ? '—' : u.pct + '％'}</td></tr>`).join('')}</tbody></table></div></div>
+    <div class="panel"><h2>科目ごとの診断</h2><div class="ai-cats">${R.categories.map(c => { const v = VERDICT[c.verdict] || VERDICT.warn;
+      return `<div class="ai-cat ai-${v[1]}"><div class="ai-cat-h"><b>${U.esc(c.name)}</b><span class="ai-badge">${v[0]}</span></div><p>${U.esc(c.comment)}</p>${c.points.length ? `<ul>${c.points.map(p => `<li>${U.esc(p)}</li>`).join('')}</ul>` : ''}</div>`; }).join('')}</div></div>
+    <div class="panel"><h2>無駄遣いの候補</h2>${R.waste.length ? `<ol class="ai-waste">${R.waste.map(w => `<li><div class="row" style="justify-content:space-between"><b>${U.esc(w.title)}</b>${w.amount !== null ? `<b class="neg">${U.yen(w.amount)}</b>` : ''}</div><p>${U.esc(w.detail)}</p></li>`).join('')}</ol>` : '<p class="sub" style="margin:0">目立った無駄遣いの候補はありませんでした。</p>'}</div>
+    <div class="grid2"><div class="panel"><h2>良かった点</h2><ul>${R.good.map(g => `<li>${U.esc(g)}</li>`).join('') || '<li class="sub">—</li>'}</ul></div>
+    <div class="panel"><h2>来月への提案</h2><ul class="ai-next">${R.next_month.map(n => `<li><b>${U.esc(n.action)}</b><span class="sub">${U.esc(n.effect)}</span></li>`).join('') || '<li class="sub">—</li>'}</ul></div></div>`;
+}
+async function renderAi() {
+  placeMonthHead('ai');
+  await fillMonthHead();
+  const d = await api('ai_get', { ym: state.ym });
+  $('#aiTitle').textContent = `AI分析（${U.ymLabel(d.ym)}）`;
+  $('#aiRun').textContent = d.saved ? 'もう一度分析' : 'AI分析';
+  $('#aiRun').disabled = !d.n_transactions || d.running;
+  setAiBusy(d.running);
+  if (d.running) waitAi();                                         // タブを開き直しても、分析中ならそのまま待つ
+  $('#aiStamp').textContent = d.saved ? `　${d.saved.at} に分析（明細 ${d.n_transactions}件）` : (d.n_transactions ? '　まだ分析していません' : '　この月の明細がありません');
+  $('#aiBody').innerHTML = d.saved ? aiReportHtml(d.saved) : '';
+}
+
+/* ── GitHub タブ（monitor14 と同じ：add → commit → push） ── */
+const _escGit = s => String(s == null ? '' : s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+async function renderGitHub() {
+  const s = await api('git_status', {});
+  $('#ghRepo').textContent = s.repo_name ? `${s.repo_name}（${s.branch || 'main'}）` : 'card_management';
+  const dot = $('#dotGh'), meta = $('#metaGh').lastChild;
+  if (!s || s.changed === -1) { dot.className = 'gh-dot err'; meta.textContent = ' 最終: 取得失敗（パス／Gitを確認）'; }
+  else { dot.className = 'gh-dot' + (s.changed === 0 ? ' ok' : '');
+    meta.textContent = ' 最終: ' + (s.commit ? s.commit.when : '(コミット無し)') + (s.changed > 0 ? `　未PUSH ${s.changed}件` : ''); }
+  const commits = await api('git_history', {});
+  $('#gh-log-rows').innerHTML = (commits || []).length ? commits.map(c => `<div class="gh-log-commit"><div class="gh-log-row"><span class="commit">${_escGit(c.message)}<span class="gh-log-when">${_escGit(c.when)}</span></span><span class="sha">${_escGit(c.sha)}</span></div>`
+      + ((c.files || []).length ? `<div class="gh-log-files">${c.files.map(f => `<div class="gh-log-file">${_escGit(f)}</div>`).join('')}</div>` : '') + '</div>').join('')
+    : '<div class="gh-log-row"><span class="commit">コミット履歴なし</span><span class="sha"></span></div>';
+}
+async function realGitPush() {
+  const btn = $('#btnGh'), toast = $('#toastGh');
+  toast.classList.remove('show', 'err'); btn.classList.add('pushing'); btn.disabled = true;
+  let r; try { r = await api('git_push', {}); } catch (e) { r = { ok: false, message: String(e) }; }
+  btn.classList.remove('pushing'); btn.disabled = false;
+  const at = r.checked_at ? `[${r.checked_at}] ` : '', label = r.label || 'Card Management';
+  if (r.ok) {
+    const body = r.message === '変更はありません(PUSH済み)' ? `${label}: ${r.message}`
+      : `${label}: 変更前${typeof r.changed_before === 'number' ? r.changed_before : '?'}件 → PUSH完了${r.commit && r.commit.sha ? `（${r.commit.sha}）` : ''}`;
+    toast.textContent = '✓ ' + at + body;
+  } else { toast.textContent = '✗ ' + at + label + ' PUSH失敗: ' + (r.message || '不明なエラー'); toast.classList.add('err'); }
+  toast.classList.add('show');
+  renderGitHub();
+}
+
+/* ── 印刷（出力コーナー） ── */
+async function renderPrint() {
+  const d = await api('print_list', { ym: state.ym });
+  state.printTab = state.printTab || d.items[0].key;
+  $('#printTabs').innerHTML = d.items.map(x => `<button role="tab" data-ptab="${x.key}" aria-selected="${x.key === state.printTab}">${U.esc(x.tab)}</button>`).join('');
+  const x = d.items.find(i => i.key === state.printTab) || d.items[0];
+  $('#printList').innerHTML = `<div class="printitem"><div><b class="pt">${U.esc(x.title)}</b><span class="pp">${U.esc(x.period)}</span>${x.note ? `<div class="sub ${x.ok ? '' : 'neg'}" style="margin-top:2px">${U.esc(x.note)}</div>` : ''}</div>
+    <div class="row" style="gap:8px"><button class="btn ghost" data-preview="${x.key}">プレビュー</button><button class="btn" data-print="${x.key}">PDF作成</button></div></div>`;
+  if (state.previewOpen === state.printTab) showPreview(state.printTab); else $('#printPreview').classList.add('hidden');
+}
+async function showPreview(key) {                                  // PDFと同じ HTML を、A4の紙の大きさで出す
+  const r = await api('preview_' + key, { ym: state.ym });
+  if (!r.ok) { $('#printMsg').innerHTML = `<div class="msg err">${U.esc(r.message)}</div>`; $('#printPreview').classList.add('hidden'); state.previewOpen = null; return; }
+  state.previewOpen = key;
+  $('#previewTitle').textContent = `プレビュー：${key === 'ai' ? 'クレジットAI分析表' : 'クレジット月間分析表'}（${U.ymLabel(state.ym)}）`;
+  const f = $('#previewFrame');
+  // PDFでは余白（上下11mm・左右12mm）を作る側で付けるので、プレビューでも同じ余白を付ける
+  f.onload = () => {
+    const mm = f.contentDocument.createElement('div'); mm.style.height = '100mm'; f.contentDocument.body.appendChild(mm);
+    const px = mm.getBoundingClientRect().height / 100; mm.remove();
+    const h = f.contentDocument.documentElement.scrollHeight, a4 = 297 * px;   // 中身の高さ（上下の余白込み）と、A4の高さ
+    f.style.height = Math.max(h, a4) + 'px';                          // 紙は少なくともA4の1枚分の高さにする
+    $('#pageEnd').style.top = a4 + 'px';                              // 1枚目の下端
+    $('#pageEnd').classList.toggle('over', h > a4 + 2);
+    $('#pageEnd span').textContent = h > a4 + 2 ? 'ここまでが1枚目（A4）。下は2枚目になります' : 'ここまでが1枚目（A4）'; };
+  f.srcdoc = r.html.replace('</head>', '<style>html{background:#fff}body{padding:11mm 12mm}</style></head>');
+  $('#printPreview').classList.remove('hidden');
+  $('#printPreview').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+/* ── 明細の行（明細タブ・ルールタブ共通） ── */
+function groupRowsHtml(groups, editCat, categories, flagCol) {           // flagCol：明細タブだけ「注目」の欄を出す
+  const fc = flagCol ? '<td></td>' : '';
+  return groups.map(g =>
+    `<tr class="cat" data-cat="${U.esc(g.cat)}"><td>${U.esc(g.cat)}${g.group ? `<span class="grptag">${U.esc(g.group)}</span>` : ''}</td><td class="cnt">${g.n}件</td><td></td><td></td>${fc}<td class="num">${U.yen(g.sum)}</td><td></td></tr>` +
+    g.items.map(t => `<tr class="item${t.split ? ' splitrow' : ''}" data-cat="${U.esc(g.cat)}"><td>${U.slash(t.date)}</td><td>${tagCard(t.card)}</td><td class="shopcell" data-id="${t.id}" data-shop="${U.esc(t.shop_raw || t.shop)}" data-amount="${t.amount}">${U.esc(t.shop)}${t.new ? '<span class="newtag">NEW</span>' : ''}${t.split ? ` <span class="tag plan">分割払い ${t.split.k}/${t.split.n}回目</span><div class="sub">購入 ${U.slash(t.split.used)}（月々の支払額）</div>` : (t.pay_n > 1 ? ` <span class="tag plan">${t.pay_n}回払い</span>` : '')}${!editCat && !t.split ? ` <button class="linkbtn editbtn" data-edit="${t.id}" title="店名・金額を直す">直す</button>` : ''}</td>
+      <td class="kubun">${editCat ? `<select class="catsel" data-shop="${U.esc(t.shop)}" data-id="${t.id}" aria-label="${U.esc(t.shop)}の区分">${categories.concat(t.uncat ? ['未分類'] : []).map(c => `<option ${c === g.cat ? 'selected' : ''}>${U.esc(c)}</option>`).join('')}</select>${t.manual ? ` <span class="kind ui">手動</span> <button class="linkbtn" data-unmanual="${t.id}">解除</button>` : ''}`
+                                  : U.esc(g.cat) + (t.manual ? ' <span class="kind ui">手動</span>' : '')}</td>
+      ${flagCol ? `<td class="flagcell${t.flag ? ' on' : ''}"><label><input type="checkbox" class="flagchk" data-flag="${t.id}" ${t.flag ? 'checked' : ''} aria-label="${U.esc(t.shop)}に注目"><span class="flagtxt">注目</span></label></td>` : ''}
+      <td class="num">${U.yen(t.amount)}</td>
+      <td><input class="memo" data-memo="${t.id}" value="${U.esc(t.memo)}" placeholder="メモ" aria-label="${U.esc(t.shop)}のメモ"></td></tr>`).join('')
+  ).join('') || `<tr><td colspan="${flagCol ? 7 : 6}" class="sub">この月の明細はありません。◀ ▶ で月を切り替えてください。</td></tr>`;
+}
+const listTotal = (ym, n, sum) => `${U.ymLabel(ym)}　${n}件・${U.yen(sum)}`;
+/* 月が替わった直後：今月のご利用がまだ1件も無ければ、明細タブ・ルールタブは先月を出す（月ごとに1回だけ） */
+function autoBackMonth(d) {
+  state.autoBack = state.autoBack || {};
+  if (d.n_one || d.ym !== d.this_ym || state.autoBack[d.ym] || state.listFocus) return false;
+  state.autoBack[d.ym] = true;
+  const [y, m] = d.ym.split('-').map(Number), p = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
+  state.ym = p; state.autoBackNote = `${U.ymLabel(d.ym)}のご利用はまだ無いので、${U.ymLabel(p)}を出しています（▶ で${U.ymLabel(d.ym)}に戻れます）。`;
+  return true;
+}
+async function renderList() {
+  if (!$('#searchFrom').options.length) { await fillSearchMonths(); await loadTags(); }
+  let d = await api('list', { ym: state.ym, card: state.listf });
+  if (autoBackMonth(d)) { await renderNav(0); d = await api('list', { ym: state.ym, card: state.listf }); }
+  $('#listTotal').innerHTML = `<span class="bigtotal">${d.n}件・${U.yen(d.sum)}</span>`;
+  $('#grpTable tbody').innerHTML = groupRowsHtml(d.groups, false, null, true);
+  if (!d.n_one && d.ym === d.this_ym && !state.listFocus)                // 今月に戻ったが、まだ今月のご利用が無い
+    $('#listMsg').innerHTML = `<div class="msg">${U.ymLabel(d.ym)}のご利用は、まだ取り込まれていません${d.n ? '（分割払いの今月分だけ出ています）' : ''}。◀ で先月を見られます。</div>`;
+  else if (state.autoBackNote && d.ym !== d.this_ym && !state.listFocus)   // 自動で先月を出したとき
+    $('#listMsg').innerHTML = `<div class="msg">${U.esc(state.autoBackNote)}</div>`;
+  else if (/まだ取り込まれていません|のご利用はまだ無いので/.test($('#listMsg').textContent || '')) $('#listMsg').innerHTML = '';
+  if (document.activeElement !== $('#lsNote')) $('#lsNote').value = d.note || '';
+  if (document.activeElement !== $('#lsComment')) $('#lsComment').value = d.comment || '';
+  $('#lsNote').dataset.ym = $('#lsComment').dataset.ym = d.ym;
+  document.querySelectorAll('#listFilter button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.f === state.listf)));
+  if (state.listFocus) {                                           // 月間分析の「詳細」から来たとき：その区分へ移って目立たせる
+    const cats = state.listFocus; state.listFocus = null;
+    const rows = [...document.querySelectorAll('#grpTable tbody tr')].filter(r => cats.includes(r.dataset.cat));
+    rows.forEach(r => r.classList.add('focusrow'));
+    const first = rows.find(r => r.classList.contains('cat'));
+    if (first) first.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    else $('#listMsg').innerHTML = `<div class="msg">${U.ymLabel(d.ym)}の「${U.esc(cats.join('・'))}」の明細はありません。</div>`;
+    setTimeout(() => rows.forEach(r => r.classList.remove('focusrow')), 4000);
+  }
+}
+
+/* ── 週間分析・月間分析 ── */
+function perDayHtml(x) {                                           // あと○円/日（残り ÷ 今月の残り日数）
+  if (!x) return '';
+  return x.over ? `<span class="neg">予算を超えています（残り${x.days}日）</span>` : `あと <b>${U.yen(x.per_day)}</b>/日 可能<span class="sub">（残り${x.days}日）</span>`;
+}
+function blockHtml(b, label) {
+  const future = b.state === 'future';
+  return `<div class="panel wblock ${b.cat ? '' : 'total'}">
+    <div class="bh"><h2>${U.esc(b.title)}${b.cat ? ` <button class="linkbtn detailbtn" data-cats="${U.esc(JSON.stringify(b.cats))}" title="明細タブで、この区分の明細を見る">詳細</button>` : ''}${b.members ? `<span class="grpm">共同：${b.members.map(U.esc).join('・')}</span>` : ''}${b.member_of ? `<span class="grpm">${U.esc(b.member_of)}の内訳（予算は${U.esc(b.member_of)}と一緒）</span>` : ''}</h2>
+      ${b.member_of ? `<span class="tgt">${U.esc(b.member_of)}の月間目標 ${U.yen(b.target)}</span>` : b.cat ? `<label class="tgt">月間目標 <input type="number" min="0" step="1000" value="${b.input}" data-cat="${U.esc(b.cat)}"> 円 <button class="btn small" data-save="${U.esc(b.cat)}">保存</button></label>`
+              : `<span class="tgt">月間目標 ${U.yen(b.month_base ?? b.base)}（${b.cats.length}科目の合計）</span>`}</div>
+    <div class="barhead"><span class="pct" style="color:${future ? 'var(--sub)' : colorOf(b.color)}">${future ? '予定' : pctText(b.pct)}</span>
+      ${b.cmp ? `<span class="cmp">先月 <b>${b.cmp.prev === null ? '—' : U.yen(b.cmp.prev)}</b>　昨年 <b>${b.cmp.last_year === null ? '—' : U.yen(b.cmp.last_year)}</b></span>` : ''}
+      ${label === '月の目標'
+        ? `<span class="nums" title="利用回数は、その科目を使った日数です">利用額<b class="bigamt">${future ? '—' : U.yen(b.actual)}</b>　利用回数 <b>${future ? '—' : b.days + '回'}</b>${b.member_of ? `<span class="sub">　${U.esc(b.member_of)}の予算 ${U.yen(b.target)} のうち</span>` : ''}</span>`
+        : `<span class="nums">利用 <b>${future ? '—' : U.yen(b.actual)}</b> ／ ${label} <b>${U.yen(b.target)}</b>${b.carry ? `（繰越 ${b.carry > 0 ? '+' : ''}${U.yen(b.carry)}）` : ''}</span>`}
+      <span class="remain ${!future && b.remain < 0 ? 'neg' : ''}">${b.member_of ? `${U.esc(b.member_of)}の残り` : '残り'}<b>${future ? '—' : U.yen(b.remain)}</b>${b.per_day ? `<span class="perday">${perDayHtml(b.per_day)}</span>` : ''}</span></div>
+    <div class="mainbar"><div class="bar">${barHtml(future ? blankBar : b.bar)}</div><div class="ticks">${ticksHtml()}</div></div>
+  </div>`;
+}
+/* 月の見出しのブロック（請求額・請求書PDF・予算と比べたコメント・タイトル・コメント）。月間分析とAI分析で共用 */
+function placeMonthHead(tab) {                                     // 開いているタブの一番上へ移す（ブロックは1つだけ）
+  const sec = $('#tab-' + tab), head = $('#monthHead');
+  if (head.parentElement !== sec) sec.insertBefore(head, sec.firstElementChild);
+}
+async function fillMonthHead(d) {
+  d = d || await api('month', { ym: state.ym });
+  const i = d.info;
+  const st = i.state === 'future' ? 'まだ始まっていない月です'
+    : (i.state === 'cur' ? `今日で${i.day}日目／${i.dim}日（理想ライン ${i.ideal}％：明細は${i.lag}日遅れで入るので${i.lag_day}日分で引いています）` : `締まった月です（${i.dim}日間）`);
+  if (document.activeElement !== $('#maNote')) $('#maNote').value = d.note || '';
+  $('#maNote').dataset.ym = d.ym;
+  if (document.activeElement !== $('#maComment')) $('#maComment').value = d.comment || '';
+  $('#maComment').dataset.ym = d.ym;
+  const stateText = d.bill_known.length ? '' : st;                    // 請求書PDFを取り込んだ月は出さない
+  const SRC = { pdf: '請求書PDF', history: '請求額の履歴' };
+  const billHtml = c => { const b = d.bill[c];
+    return SRC[b.src] ? `${tagCard(c)} <b>${U.yen(b.amount)}</b><span class="sub">${U.md(b.pay_date)}払い・${SRC[b.src]}</span>`
+                      : `${tagCard(c)} <b>—円</b><span class="sub">請求書PDFが未取込</span>`; };
+  $('#maBillTotal').innerHTML = `<span class="lbl">合計</span> <b>${d.bill_total == null ? '—円' : U.yen(d.bill_total)}</b>`;
+  const v = $('#maVerdict');
+  v.className = 'maverdict' + (d.verdict ? ' ' + d.verdict : '');
+  v.textContent = d.verdict === 'good' ? `GOOD！よくできました！（予算 ${U.yen(d.budget)} 以内）`
+                : d.verdict === 'bad' ? `残念！反省してください（予算 ${U.yen(d.budget)} を ${U.yen(d.bill_total - d.budget)} オーバー）` : '';
+  $('#maBillRak').innerHTML = billHtml('rakuten');
+  $('#maBillAeon').innerHTML = billHtml('aeon');
+  return stateText;
+}
+async function renderMonthAn() {
+  placeMonthHead('month');
+  const d = await api('month', { ym: state.ym });
+  const stateText = await fillMonthHead(d);
+  fillMonthPanel(await api('month_summary', { ym: state.ym }));
+  $('#mState').textContent = stateText;
+  const c = await api('cat_chart', { ym: state.ym, card: state.chartf || 'all' });
+  const wt = c.with_target, top = Math.max(1, ...c.cats.map(x => Math.max(x.sum, wt ? x.target : 0)));
+  $('#catTotal').textContent = `${U.ymLabel(c.ym)}　${c.n}件・${U.yen(c.sum)}`;
+  $('#catChart').innerHTML = c.cats.map(x => { const over = wt && x.target > 0 && x.sum > x.target;
+    const tip = (x.members && x.members.length ? '共同：' + x.members.join('・') + '　' : '') + (x.target ? `目標 ${U.yen(x.target)}` : '目標なし');
+    return `<div class="catrow" title="${U.esc(tip)}"><span>${U.esc(x.cat)}</span><span class="cbar">`
+      + `<i class="${x.cat === '未分類' ? 'un' : ''}${over ? ' over' : ''}" style="width:${(x.sum / top * 100).toFixed(1)}%"></i>`
+      + (wt && x.target > 0 ? `<b class="ctgt" style="left:${(x.target / top * 100).toFixed(1)}%" title="目標 ${U.yen(x.target)}"></b>` : '')
+      + `</span><span class="cv">${U.yen(x.sum)}<span>${x.n}件</span>${over ? `<em class="cover">+${U.yen(x.sum - x.target)}</em>` : ''}</span></div>`; }).join('')
+    || '<p class="sub" style="margin:0">この月の明細はありません。</p>';
+  $('#catLegend').innerHTML = wt ? '<span><i class="lg-tgt"></i>目標額</span><span class="neg">赤字：目標を超えた額</span>' : '<span class="sub">カードで絞り込んでいるときは、目標の線は出しません（目標は楽天とイオンの合計に対するものです）。</span>';
+  document.querySelectorAll('#chartFilter button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.f === (state.chartf || 'all'))));
+  $('#monthBlocks').innerHTML = d.blocks.map(b => blockHtml(b, '月の目標')).join('') || '<p class="sub">設定の「分析に出す科目」で科目を選んでください。</p>';
+}
+
+/* ── カレンダー（支払額） ── */
+let calCells = {};
+async function renderCal() {
+  const d = await api('calendar', { ym: state.ym });
+  calCells = {};
+  $('#calTitle').textContent = '利用カレンダー';
+  $('#calSum').innerHTML = `<div class="pill">月の利用合計<b>${U.yen(d.total)}</b></div><div class="pill">利用日<b>${d.n_days} 日</b></div>`;
+  $('#calTable tbody').innerHTML = d.weeks.map(w => '<tr>' + w.map(c => {
+    const has = c.in_month && c.total !== null;
+    if (has) calCells[c.date] = c;
+    const cls = [c.in_month ? '' : 'mn-off', c.wd === 5 ? 'sat' : (c.wd === 6 ? 'sun' : ''), c.today ? 'mn-today' : '', has ? 'mn-clk' : '', state.calDay === c.date && has ? 'mn-sel' : ''].filter(Boolean).join(' ');
+    const rec = has
+      ? `<div class="mn-rec"><div class="mn-pill lv-${c.level}" title="${Object.keys(c.by_card).map(k => CARDS[k] + ' ' + U.yen(c.by_card[k])).join(' ／ ')}">${U.yen(c.total)}</div><div class="mn-cards">${c.n}件 <button class="linkbtn mn-detail" data-detail="${c.date}">詳細</button>${c.food > 0 ? `<span class="mn-food" title="食費 ${U.yen(c.food)}" aria-label="食費 ${U.yen(c.food)}">🛒</span>` : ''}</div></div>`
+      : (c.in_month ? '<div class="mn-rec"><div class="mn-pill blank"></div></div>' : '');
+    return `<td class="${cls}" ${has ? `data-day="${c.date}"` : ''}><div class="mn-date">${c.day}</div>${rec}</td>`; }).join('') + '</tr>').join('');
+  const fm = d.food_meal;
+  const per = `${U.slash(fm.from)}〜${U.slash(fm.to)}`;
+  if (document.activeElement !== $('#calMemo')) $('#calMemo').value = d.memo || '';
+  $('#calMemo').dataset.ym = d.ym;
+  $('#calKpis').innerHTML = `<div class="mn-kpi" title="${per} の食費の合計"><div class="l">食費（過去${fm.days}日）</div><div class="v">${U.yen(fm.total)}<span class="kpisub">（30日で ${U.yen(fm.per_30)}）</span></div></div>`
+    + `<div class="mn-kpi" title="食費（過去${fm.days}日） ÷ ${fm.days}日。右は ÷2 の1人分"><div class="l">2人の1日の食費（過去${fm.days}日）</div><div class="v">${U.yen(fm.per_day_2)}<span class="kpisub">（1人 ${U.yen(fm.per_day_1)}）</span></div></div>`
+    + `<div class="mn-kpi" title="1人の1日の食費 ÷ ${fm.meals}回"><div class="l">1人の1回の食費（過去${fm.days}日）</div><div class="v">${U.yen(fm.per_meal_1)}</div></div>`
+    + `<div class="mn-kpi" title="🛒の出た日の食費の合計 ${U.yen(d.food_days.total)} ÷ ${d.food_days.n}回"><div class="l">スーパー買い物</div><div class="v">${d.food_days.n ? U.yen(d.food_days.avg) : '—'}<span class="kpisub">（回数 ${d.food_days.n}回）</span></div></div>`
+    + (() => { const F = d.food_shop, tip = `${U.ymLabel(d.ym)}に ${F.shops.join('・')} で ${F.n}回・合計 ${U.yen(F.total)}`;
+        return `<div class="mn-kpi" title="${U.esc(tip)}"><div class="l">食品購入額（1回平均）</div><div class="v">${F.n ? U.yen(F.avg) : '—'}<span class="kpiside">（${F.days}日）</span></div></div>`; })();
+  renderCalDay();
+}
+function renderCalDay() {
+  const el = $('#calDay'), c = calCells[state.calDay];
+  if (!c) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+  el.classList.remove('hidden');
+  el.innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:8px"><h2 style="margin:0">${U.slash(c.date)}（${U.wd[new Date(c.date + 'T00:00:00Z').getUTCDay()]}）の明細</h2><span class="bigtotal">${c.n}件・${U.yen(c.total)}</span></div>
+    <div class="scroll"><table><thead><tr><th>カード</th><th>店名</th><th>区分</th><th class="hide-sm">メモ</th><th class="num">金額</th></tr></thead><tbody>${c.items.map(t => `<tr><td>${tagCard(t.card)}</td><td>${U.esc(t.shop)}</td><td>${U.esc(t.cat)}</td><td class="hide-sm">${U.esc(t.memo || '')}</td><td class="num">${U.yen(t.amount)}</td></tr>`).join('')}</tbody></table></div>`;
+}
+
+/* ── 取込 ── */
+async function renderImport() {
+  const d = await api('imports', { ym: state.ym, card: state.txf, cat: null });
+  document.querySelectorAll('.pane').forEach(p => { const m = d.panes[p.dataset.card];
+    p.querySelector('.meta').innerHTML = m.last ? `前回の取込：<b>${m.last.at}</b>（${U.esc(m.last.file)}）<br>取込済みの利用日：<b>${m.n ? `${U.slash(m.first)}〜${U.slash(m.end)}` : 'なし'}</b>（${m.n}件）` : 'まだ取り込んでいません。'; });
+  $('#logTable tbody').innerHTML = d.log.map(l => `<tr><td>${l.at}</td><td>${tagCard(l.card)}</td><td>${U.esc(l.file)}</td><td class="num">${l.add}</td><td class="num">${l.removed ?? '—'}</td><td class="num">${l.dup}</td><td class="num">${l.err}</td></tr>`).join('')
+    || '<tr><td colspan="7" class="sub">まだ取り込んでいません。</td></tr>';
+  $('#dupTable tbody').innerHTML = d.dups.length ? d.dups.map(x => `<tr><td>${U.slash(x.date)}</td><td>${tagCard(x.card)}</td><td>${U.esc(x.shop)}</td><td class="num">${U.yen(x.amount)}</td><td class="hide-sm">${x.dup_at || ''}</td><td class="num"><button class="btn ghost small" data-restore="${x.id}">復元</button></td></tr>`).join('')
+    : '<tr><td colspan="6" class="sub">ファイル内の重複で外した明細はありません。</td></tr>';
+  await renderStatement();
+  document.querySelectorAll('#txFilter button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.f === state.txf)));
+}
+/* 取込タブ：カード会社の明細ページと同じ一覧（支払月ごと） */
+async function renderStatement() {
+  if (state.txf !== 'rakuten' && state.txf !== 'aeon') state.txf = 'rakuten';
+  const card = state.txf, d = await api('statement', { card, pay_ym: (state.stYm || {})[card] || null });
+  state.stYm = Object.assign(state.stYm || {}, { [card]: d.pay_ym });
+  const i = d.months.indexOf(d.pay_ym);
+  $('#stPrev').disabled = i >= d.months.length - 1; $('#stNext').disabled = i <= 0;
+  $('#stPrev').onclick = () => { state.stYm[card] = d.months[i + 1]; renderStatement(); };
+  $('#stNext').onclick = () => { state.stYm[card] = d.months[i - 1]; renderStatement(); };
+  const pd = new Date(d.pay_date + 'T00:00:00Z');
+  $('#stLabel').textContent = `${pd.getUTCFullYear()}年${pd.getUTCMonth() + 1}月${pd.getUTCDate()}日お支払い分${d.closed ? '' : '（締め前）'}`;
+  const yen0 = v => '¥ ' + v.toLocaleString('ja-JP');
+  let head, rows;
+  if (card === 'rakuten') {                                        // 楽天e-NAVIと同じ：利用日・利用店名・利用者・支払方法・利用金額
+    head = '<tr><th>利用日</th><th>利用店名</th><th>利用者</th><th>支払方法</th><th class="num">利用金額</th><th class="hide-sm">区分</th></tr>';
+    rows = d.one.map(t => `<tr><td>${U.slash(t.date)}</td><td>${U.esc(t.shop_raw)}${t.new ? '<span class="newtag">NEW</span>' : ''}</td><td>${U.esc(t.user || '—')}</td><td>${U.esc(t.pay)}</td><td class="num">${yen0(t.amount)}</td><td class="hide-sm sub">${U.esc(t.cat)}</td></tr>`).join('')
+      + d.inst.map(t => `<tr class="stinst"><td>${U.slash(t.used)}</td><td>${U.esc(t.shop_raw)}<div class="sub">ご利用金額：${U.yen(t.principal)}</div></td><td>${U.esc(t.user || '—')}</td><td>分割${t.n}回払い<div class="sub">(${t.k}回目)</div></td><td class="num">-<div class="sub">今月 ${U.yen(t.part)}</div></td><td class="hide-sm sub">${U.esc(t.cat)}</td></tr>`).join('');
+  } else {                                                         // イオン（暮らしのマネーサイト）と同じ：ご利用先・ご利用日・金額・支払回数と利用者
+    const jd = s => `${Number(s.slice(0, 4))}年${Number(s.slice(5, 7))}月${Number(s.slice(8, 10))}日`;
+    head = '<tr><th>ご利用先</th><th>ご利用日</th><th class="num">金額</th><th>支払回数・利用者</th><th class="hide-sm">区分</th></tr>';
+    rows = d.one.map(t => `<tr><td>${U.esc(t.shop_raw)}${t.new ? '<span class="newtag">NEW</span>' : ''}</td><td>${jd(t.date)}</td><td class="num">${t.amount.toLocaleString('ja-JP')}円</td><td>${U.esc((t.pay || '1回').replace('払い', ''))}${U.esc(t.user || '')}</td><td class="hide-sm sub">${U.esc(t.cat)}</td></tr>`).join('')
+      + d.inst.map(t => `<tr class="stinst"><td>${U.esc(t.shop_raw)}<div class="sub">ご利用金額：${U.yen(t.principal)}</div></td><td>${jd(t.used)}</td><td class="num">${t.part.toLocaleString('ja-JP')}円<div class="sub">${t.k}/${t.n}回目</div></td><td>${t.n}回${U.esc(t.user || '')}</td><td class="hide-sm sub">${U.esc(t.cat)}</td></tr>`).join('');
+  }
+  $('#txTable thead').innerHTML = head;
+  $('#txTable tbody').innerHTML = rows || `<tr><td colspan="6" class="sub">この支払月の明細は、まだ取り込まれていません。</td></tr>`;
+  const chk = d.bill == null ? '<span class="sub">請求書PDFを取り込むと、請求額と照合します。</span>'
+    : (d.bill === d.total ? `<span class="okc">請求額 ${U.yen(d.bill)}（${d.bill_src === 'pdf' ? '請求書PDF' : '請求額の履歴'}）と一致しています ✓</span>`
+                          : `<span class="neg">請求額 ${U.yen(d.bill)}（${d.bill_src === 'pdf' ? '請求書PDF' : '請求額の履歴'}）と ${U.yen(Math.abs(d.bill - d.total))} 違います（${d.bill > d.total ? '取り込めていない明細があるかもしれません' : '多く取り込んでいる明細があるかもしれません'}）</span>`);
+  $('#txCount').innerHTML = `${tagCard(card)} <b>${d.n}件</b>　合計 <b class="sttotal">${U.yen(d.total)}</b><span class="sub">（1回払い ${d.one.length}件 ${U.yen(d.one_sum)}${d.inst.length ? ` ＋ 分割払い ${d.inst.length}件 ${U.yen(d.inst_sum)}` : ''}）</span><div>${chk}</div>`;
+}
+async function checkStatement() {                                 // ページと照合（取り込みはしない）
+  const card = state.txf, out = $('#stCheckOut');
+  out.innerHTML = '<div class="msg">ページと照らし合わせています…</div>';
+  const r = await api('statement_check', { card, pay_ym: (state.stYm || {})[card] || null });
+  if (!r.ok) { out.innerHTML = `<div class="msg err">${U.esc(r.message)}</div>`; return; }
+  const goYm = r.by_period ? r.best_ym : r.page_ym;                  // 一覧を、そのページの支払月に切り替える
+  if (goYm && goYm !== state.stYm[card]) { state.stYm[card] = goYm; await renderStatement(); }
+  const li = (x, tag) => `<li>${U.slash(x.date)}　${U.esc(x.shop)}　<b>${U.yen(x.amount)}</b>${tag ? `<span class="sub">　${tag}</span>` : ''}</li>`;
+  const payLabel = ym => { const d = new Date((ym + (card === 'aeon' ? '-02' : '-27')) + 'T00:00:00Z'); return `${d.getUTCFullYear()}年${d.getUTCMonth() + 1}月払い`; };
+  const ok = !r.missing.length && !r.extra.length && !r.suspects.length && !r.inst_missing.length && !r.inst_shift.length;
+  out.innerHTML = `<div class="stcheck ${ok ? 'ok' : ''}">
+    <div>${r.by_period ? `ページの期間 <b>${U.slash(r.from)}〜${U.slash(r.to)}</b>（支払月をまたいで突き合わせます）<br>` : ''}ページの1回払い <b>${r.page_n}件・${U.yen(r.page_sum)}</b>　／　アプリの1回払い <b>${r.app_n}件・${U.yen(r.app_sum)}</b>${r.by_period ? '' : `　　分割払い ページ <b>${r.page_inst_n}件</b> ／ アプリ <b>${r.app_inst_n}件</b>`}</div>
+    ${ok ? '<div class="okc" style="margin-top:4px"><b>1件残らず一致しています ✓</b></div>' : ''}
+    ${r.suspects.length ? `<div style="margin-top:8px"><b class="warnc">店名の読み違いらしい組（${r.suspects.length}件）</b><span class="sub">　日付と金額が同じで、店名だけが少し違います</span><ul>${r.suspects.map(x => `<li>${U.slash(x.date)}　<b>${U.yen(x.amount)}</b>　ページ「${U.esc(x.page_shop)}」 ／ アプリ「${U.esc(x.app_shop)}」 <button class="btn ghost small" data-fixshop="${x.id}" data-shop="${U.esc(x.page_shop)}">ページの店名に直す</button></li>`).join('')}</ul></div>` : ''}
+    ${r.missing.length ? `<div style="margin-top:8px"><b class="neg">ページにあって、アプリに無い明細（${r.missing.length}件・${U.yen(r.missing.reduce((s, x) => s + x.amount, 0))}）</b><ul>${r.missing.map(x => li(x, x.other_ym ? `アプリでは${payLabel(x.other_ym)}に入っています（コピペで取り込むと${payLabel(r.pay_ym)}に移ります）` : '')).join('')}</ul>
+      <div class="row" style="margin-top:4px"><button class="btn small" id="stImportMissing">足りない明細を取り込む</button><span class="sub">コピペと同じ確認画面が開きます${r.by_period ? '（支払月は、10日締めの決まりで決まります）' : '（別の支払月に入っている明細も、このページの支払月に移ります）'}。</span></div></div>` : ''}
+    ${!ok ? `<div class="sub" style="margin-top:6px">コピペで取り込むと、読み違いの店名や、ページに無い明細は「外れる明細」として確認画面に出て、ページの正しい明細に入れ替わります。</div>` : ''}
+    ${r.inst_missing.length || r.inst_shift.length ? `<div style="margin-top:8px"><b class="neg">分割払いのずれ</b><span class="sub">　ページの分割払い ${r.page_inst_n}件 ／ アプリ ${r.app_inst_n}件</span><ul>
+      ${r.inst_missing.map(x => `<li>${U.slash(x.date)}　${U.esc(x.shop)}　分割${x.n}回払い${x.k ? `（${x.k}回目）` : ''}<span class="sub">　アプリのこの支払月に無い${x.app_first ? `（アプリでは1回目が${U.ymLabel(x.app_first)}）` : '（アプリに未取込）'}</span></li>`).join('')}
+      ${r.inst_shift.map(x => `<li>${U.slash(x.date)}　${U.esc(x.shop)}　分割${x.n}回払い<span class="sub">　ページは${x.k_page}回目、アプリは${x.k_app}回目</span></li>`).join('')}</ul>
+      <div class="sub">「コピペ」で取り込むと、分割払いの支払月がページに合わせて直ります。</div></div>` : ''}
+    ${r.extra.length ? `<div style="margin-top:8px"><b class="warnc">アプリにあって、ページに無い明細（${r.extra.length}件・${U.yen(r.extra.reduce((s, x) => s + x.amount, 0))}）</b><ul>${r.extra.map(x => `<li>${U.slash(x.date)}　${U.esc(x.shop)}　<b>${U.yen(x.amount)}</b>${x.scan ? '<span class="sub">　スキャンで取込</span>' : ''} <button class="btn ghost small" data-deltxn="${x.id}">この明細を外す</button></li>`).join('')}</ul>
+      <div class="sub">店名の読み違い（スキャン）や、別の支払月の明細が入っていないか確かめてください。</div></div>` : ''}
+    <div class="row" style="margin-top:8px"><button class="btn ghost small" id="stCheckClose">閉じる</button></div></div>`;
+  $('#stCheckClose').onclick = () => { out.innerHTML = ''; };
+  const im = $('#stImportMissing'); if (im) im.onclick = () => document.querySelector(`.clipbtn[data-clip="${card}"]`).click();
+  out.querySelectorAll('[data-fixshop]').forEach(b => b.onclick = async () => {
+    const res = await api('edit_txn', { id: b.dataset.fixshop, shop: b.dataset.shop });
+    await renderStatement(); await checkStatement();
+    $('#stCheckOut').insertAdjacentHTML('afterbegin', `<div class="msg ${res.ok ? 'ok' : 'err'}">${U.esc(res.message)}</div>`); });
+  out.querySelectorAll('[data-deltxn]').forEach(b => b.onclick = async () => {
+    if (!confirm('この明細をアプリから外します。よろしいですか？\n（ページに無いことを確かめてから外してください）')) return;
+    const res = await api('delete_txn', { id: b.dataset.deltxn });
+    await renderStatement(); await checkStatement();
+    $('#stCheckOut').insertAdjacentHTML('afterbegin', `<div class="msg ${res.ok ? 'ok' : 'err'}">${U.esc(res.message)}</div>`); });
+}
+function paneMsg(card, kind, text) { const box = document.querySelector(`.pane[data-card="${card}"] .paneMsg`); box.innerHTML = text ? `<div class="msg ${kind}">${U.esc(text)}</div>` : ''; }
+function renderPlan(P) {
+  const el = $('#preview');
+  if (!P) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+  el.classList.remove('hidden');
+  if (P.kind === 'history') {                                      // ご請求額の履歴
+    el.innerHTML = `<h2>取込の確認：${tagCard(P.card)} ${U.esc(P.file)}</h2>
+      <p class="sub" style="margin:0 0 6px">月ごとの請求額（引き落とし額）を ${P.items.length}か月分 取り込みます。年間分析の「支払額（引き落とし）」に使い、明細から計算した金額より優先します。明細は変わりません。</p>
+      <div class="scroll"><table><thead><tr><th>お支払い月</th><th class="num">請求額</th><th class="num">今の値</th></tr></thead><tbody>${P.items.map(x => `<tr><td>${U.ymLabel(x.ym)}</td><td class="num"><b>${U.yen(x.amount)}</b></td><td class="num sub">${x.old == null ? '—' : U.yen(x.old)}</td></tr>`).join('')}</tbody></table></div>
+      <div class="row" style="margin-top:12px"><button class="btn" id="pvOk">取込を確定</button><button class="btn ghost" id="pvNo">取り消す</button></div>`;
+    $('#pvOk').onclick = async () => { const r = await api('commit_import'); renderPlan(null); await render(); if (r.ok) paneMsg(r.card, 'ok', `請求額の履歴を ${r.n}か月分 取り込みました。`); };
+    $('#pvNo').onclick = async () => { await api('cancel_import'); renderPlan(null); };
+    return;
+  }
+  const li = arr => arr.slice(0, 8).map(r => `<tr><td>${U.slash(r.date)}</td><td>${U.esc(r.shop)}</td><td class="num">${U.yen(r.amount)}</td></tr>`).join('') + (arr.length > 8 ? `<tr><td colspan="3" class="sub">ほか${arr.length - 8}件</td></tr>` : '');
+  el.innerHTML = `<h2>取込の確認：${tagCard(P.card)} ${U.esc(P.file)}</h2>
+    <p class="sub" style="margin:0 0 4px">置き換える期間：${U.slash(P.from)}〜${U.slash(P.to)}（${CARDS[P.card]}カード分）</p>
+    <div class="counts"><span><b>${P.add}</b>件 登録</span><span><b>${P.remove}</b>件 置き換えで外す</span><span><b>${P.dup.length}</b>件 ファイル内の重複</span><span><b>${P.errors.length}</b>件 エラー</span></div>
+    ${P.dropped && P.dropped.length ? `<div class="msg err" style="margin:6px 0 8px"><b>${P.clip ? 'コピー' : 'ファイル'}に無いので外れる明細：${P.dropped.length}件</b>（確定するとDBから消えます。${P.clip ? 'ページの一部だけをコピーした場合は「取り消す」を押し、Ctrl+A で全体をコピーし直してください' : '内容が正しいか確かめてください'}）</div><div class="scroll"><table><tbody>${li(P.dropped)}</tbody></table></div>` : ''}
+    <p class="sub" style="margin:0 0 4px">メモ・手動修正の引き継ぎ：${P.carried}件${P.lost.length ? `　<span class="neg">引き継げない ${P.lost.length}件（金額や店名が変わった明細）</span>` : ''}</p>
+    ${P.lost.length ? `<div class="scroll"><table><tbody>${li(P.lost)}</tbody></table></div>` : ''}
+    ${P.statement && P.statement.pay_ym && P.statement.total == null ? `<p class="sub" style="margin:6px 0 4px">${U.ymLabel(P.statement.pay_ym)}お支払い分の明細ページ</p>` : ''}
+    ${P.statement && P.statement.total != null ? `<p class="sub" style="margin:6px 0 4px">明細書：お支払い日 ${P.statement.pay_date ? U.slash(P.statement.pay_date) : '—'}　今回ご請求金額 ${P.statement.total != null ? U.yen(P.statement.total) : '—'}（このファイルの明細の合計 ${U.yen(P.sum)}${P.statement.total != null && P.statement.total !== P.sum ? '。差額はファイルに明細の無い請求です' : ''}）</p>` : ''}
+    ${P.adjusted && P.adjusted.length ? `<p class="sub" style="margin:6px 0 4px"><span class="neg">金額調整あり ${P.adjusted.length}件</span>（返金などで請求額が変わっている明細です。返金の明細はCSVで取り込むと正確に入ります）：${P.adjusted.map(a => `${U.md(a.date)} ${U.esc(a.shop)} ${U.yen(a.amount)}`).join('、')}</p>` : ''}
+    ${P.clip && P.installments ? `<p class="sub" style="margin:6px 0 4px">コピペの分割払いは手数料を含まない「ご利用金額」で取り込みます。CSVで取り込み済みの分割払いはそのまま残します。</p>` : ''}
+    ${P.inst_fix && P.inst_fix.length ? `<div class="msg" style="margin:6px 0">分割払いの1回目の支払月を、ページの「○回目」に合わせて直します：${P.inst_fix.map(f => `${U.esc(f.shop)}（${U.slash(f.date)}・分割${f.n}回）${U.ymLabel(f.old)} → <b>${U.ymLabel(f.first_pay)}</b>`).join('　／　')}</div>` : ''}
+      ${P.installments ? `<p class="sub" style="margin:6px 0 4px">分割払い：${P.installments}件（購入日の明細として取り込み、毎月の支払分は支払月に振り分けます）</p>` : ''}
+    ${P.cancel && P.cancel.length ? `<p class="sub" style="margin:10px 0 4px">キャンセル（返金）：マイナスの明細として取り込みます</p><div class="scroll"><table><tbody>${li(P.cancel)}</tbody></table></div>` : ''}
+    ${P.dup.length ? `<p class="sub" style="margin:10px 0 4px">ファイル内の重複で1件にまとめる明細</p><div class="scroll"><table><tbody>${li(P.dup)}</tbody></table></div>` : ''}
+    ${P.errors.length ? `<p class="sub" style="margin:10px 0 4px">エラー（この行は取り込みません）</p><div class="scroll"><table><tbody>${P.errors.map(e => `<tr><td>${e.line}行目</td><td>${U.esc(e.reason)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+    <div class="row" style="margin-top:12px"><button class="btn" id="pvOk">取込を確定</button><button class="btn ghost" id="pvNo">取り消す</button></div>`;
+  $('#pvOk').onclick = async () => { const r = await api('commit_import'); renderPlan(null);
+    if (r.ok) { state.stYm = state.stYm || {}; state.stYm[P.card] = (P.statement && P.statement.pay_ym) || null; state.txf = P.card; }   // 取り込んだページの支払月の一覧へ
+    await render();
+    if (r.ok) paneMsg(r.card, 'ok', `取り込みました。登録${r.add}件（置き換えで外した明細 ${r.remove}件）。`); };
+  $('#pvNo').onclick = async () => { await api('cancel_import'); renderPlan(null); };
+}
+async function takeFile(card, f) {
+  if (!f) return;
+  paneMsg('rakuten', '', ''); paneMsg('aeon', '', '');
+  const b = new Uint8Array(await f.arrayBuffer()); let s = '';
+  for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+  const P = await api('plan_import', { card, name: f.name, b64: btoa(s) });
+  if (!P.ok) { renderPlan(null); paneMsg(card, 'err', P.message); return; }
+  renderPlan(P); $('#preview').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+/* ── ルール ── */
+async function renderRules() {
+  let d = await api('rules', { ym: state.ym, card: state.listf });
+  if (autoBackMonth(d)) { await renderNav(0); d = await api('rules', { ym: state.ym, card: state.listf }); }
+  $('#ruleMsg').innerHTML = state.autoBackNote && d.ym !== d.this_ym ? `<div class="msg">${U.esc(state.autoBackNote)}</div>` : ($('#ruleMsg').textContent.includes('のご利用はまだ無いので') ? '' : $('#ruleMsg').innerHTML);
+  $('#ruleCount').textContent = `${d.rules.length}本（画面で追加 ${d.n_ui}本）`;
+  $('#ruleTable tbody').innerHTML = d.rules.map((r, i) => `<tr class="${state.lastRule === r.id ? 'new' : ''}"><td class="num">${i + 1}</td><td>${r.id}</td><td>部分一致「${U.esc(r.match)}」</td><td>${U.esc(r.cat)}</td>
+      <td><span class="kind ${r.kind === '画面で追加' ? 'ui' : (r.kind === '追加' ? 'add' : 'init')}">${r.kind}</span>${r.kind === '画面で追加' && r.when ? `<div class="sub">${r.when.slice(5).replace('-', '/')}</div>` : ''}</td>
+      <td class="num">${r.n}</td><td class="num">${U.yen(r.sum)}</td></tr>`).join('');
+  $('#ruleListTotal').textContent = listTotal(d.ym, d.n, d.sum);
+  $('#ruleGrp tbody').innerHTML = groupRowsHtml(d.groups, true, d.categories);
+  document.querySelectorAll('#ruleFilter button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.f === state.listf)));
+}
+
+/* ── 設定 ── */
+function setMsg(text, kind) { $('#setMsg').innerHTML = text ? `<div class="msg ${kind || 'ok'}">${U.esc(text)}</div>` : ''; clearTimeout(setMsg.t); if (text) setMsg.t = setTimeout(() => setMsg(''), 2500); }
+async function renderSettings() {
+  const d = await api('settings', { ym: state.ym }), s = d.s, mt = d.month_targets;
+  $('#setTargetsYm').textContent = `${U.ymLabel(d.ym)}の目標`;
+  const ratios = s.cat_ratio || {}, notes = s.cat_note || {};
+  const row = (key, label, def, cur) => { const r = ratios[key], isAll = key === '__all';
+    return `<tr><td>${U.esc(label)}</td>
+      <td class="num">${isAll ? '<span class="sub">—</span>' : `<input type="number" min="0" step="1" class="ratioin" data-ratio="${U.esc(key)}" value="${r ?? ''}" placeholder="—"> ％`}</td>
+      <td class="num"><input type="number" min="0" step="1000" data-def="${U.esc(key)}" value="${def ?? ''}" placeholder="なし" ${r != null ? 'readonly class="calc" title="全体×比率で計算します"' : ''}>${r != null ? '<div class="sub">計算値</div>' : ''}</td>
+      <td class="num"><input type="number" min="0" step="1000" data-cur="${U.esc(key)}" value="${cur ?? ''}" placeholder="初期値"></td>
+      <td>${isAll ? '' : `<input class="notein" data-note="${U.esc(key)}" value="${U.esc(notes[key] || '')}" placeholder="備考">`}</td></tr>`; };
+  const groupOf = c => d.groups.find(g => g.members.includes(c));
+  const grow = g => `<tr class="grprow"><td><b>${U.esc(g.name)}</b><div class="sub">共同枠</div></td>
+      <td class="num"><input type="number" min="0" step="1" class="ratioin" data-ratio="${U.esc(g.name)}" value="${g.ratio ?? ''}" placeholder="—"> ％</td>
+      <td class="num"><input type="number" min="0" step="1000" data-def="${U.esc(g.name)}" value="${g.amount_calc ?? ''}" ${g.ratio != null ? 'readonly class="calc"' : ''}>${g.ratio != null ? '<div class="sub">計算値</div>' : ''}</td>
+      <td class="num"><input type="number" min="0" step="1000" data-cur="${U.esc(g.name)}" value="${mt[g.name] ?? ''}" placeholder="初期値"></td>
+      <td><input class="notein" data-note="${U.esc(g.name)}" value="${U.esc(g.note || '')}" placeholder="備考"></td></tr>`;
+  const mrow = (c, g) => `<tr class="memrow"><td>　${U.esc(c)}</td><td class="num sub" colspan="3">${U.esc(g.name)}の予算を一緒に使います</td><td></td></tr>`;
+  const done = new Set();
+  $('#setTargets tbody').innerHTML = row('__all', '全体', s.default_target, mt.__all) + s.categories.map(c => { const g = groupOf(c);
+    if (!g) return row(c, c, s.cat_default[c], mt[c]);
+    if (done.has(g.name)) return '';
+    done.add(g.name);
+    return grow(g) + g.members.map(m => mrow(m, g)).join(''); }).join('');
+  $('#setTargetsNote').innerHTML = `比率の合計 ${d.check.ratio_sum}％　／　` + (d.check.over ? `<span class="neg">科目別の初期値の合計 ${U.yen(d.check.sum)} が、全体の初期値 ${U.yen(s.default_target)} を超えています（保存はできます）。</span>` : `科目別の初期値の合計 ${U.yen(d.check.sum)}`);
+  $('#setImp').value = s.important; $('#setTop').value = s.top;
+  document.querySelectorAll('input[name=setTheme]').forEach(r => r.checked = r.value === (s.theme === 'dark' ? 'dark' : 'light'));
+  const ac = d.analysis;
+  $('#setAnalysis').innerHTML = ac.concat(d.rest).map(c => { const on = ac.includes(c), i = ac.indexOf(c);
+    return `<div class="line"><label class="opt nm" style="margin:0"><input type="checkbox" data-ac="${U.esc(c)}" ${on ? 'checked' : ''}> ${U.esc(c)}</label>
+      ${on ? `<button class="mv" data-acmv="${i}" data-d="-1" ${i === 0 ? 'disabled' : ''} aria-label="${U.esc(c)}を上へ">▲</button><button class="mv" data-acmv="${i}" data-d="1" ${i === ac.length - 1 ? 'disabled' : ''} aria-label="${U.esc(c)}を下へ">▼</button>` : ''}</div>`; }).join('');
+  $('#setCats').innerHTML = s.categories.map((c, i) => `<div class="line"><input type="text" class="nm" data-cat-old="${U.esc(c)}" value="${U.esc(c)}" aria-label="${U.esc(c)}の名前">
+      <button class="mv" data-catmv="${i}" data-d="-1" ${i === 0 ? 'disabled' : ''} aria-label="${U.esc(c)}を上へ">▲</button><button class="mv" data-catmv="${i}" data-d="1" ${i === s.categories.length - 1 ? 'disabled' : ''} aria-label="${U.esc(c)}を下へ">▼</button></div>`).join('');
+}
+async function setting(action, payload) {
+  const r = await api('update_settings', { ym: state.ym, action, payload });
+  if (r.ok) { if (['week_start', 'analysis_toggle'].includes(action)) state.wk = null; await render(); }
+  setMsg(r.message, r.ok ? 'ok' : 'err');
+  return r;
+}
+
+/* ── 描き分け ── */
+const TABS = { print: renderPrint, github: renderGitHub, ai: renderAi, dash: renderDash, list: renderList, month: renderMonthAn, year: renderYear, past: renderPast, cal: renderCal, imp: renderImport, rules: renderRules, settings: renderSettings };
+async function render(step) {
+  try {
+    await renderNav(state.tab === 'year' ? 0 : step);
+    $('#monthBar').classList.toggle('hidden', ['year', 'past', 'github'].includes(state.tab));   // 年間分析・過去比較・GitHubは月ナビを出さない
+    $('#footNav').classList.toggle('hidden', ['year', 'past', 'github'].includes(state.tab));
+    document.querySelectorAll('#tabs button[data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === state.tab)));
+    Object.keys(TABS).forEach(k => $('#tab-' + k).classList.toggle('hidden', state.tab !== k));
+    await TABS[state.tab]();
+    showError('');
+  } catch (e) { console.error('[render] ' + (e && e.stack || e)); showError('画面の表示でエラー：' + (e && e.message || e)); }
+}
+window.addEventListener('error', e => { console.error('[js] ' + e.message + ' @' + e.lineno); showError('画面のエラー：' + e.message); });
+window.addEventListener('unhandledrejection', e => { console.error('[js] ' + (e.reason && e.reason.stack || e.reason)); });
+
+/* ── 操作 ── */
+let fillSearchMonths = async () => {}, loadTags = async () => {};
+function wire() {
+  document.querySelectorAll('#tabs button[data-tab]').forEach(b => b.onclick = () => { state.tab = b.dataset.tab; render(); });
+  $('#mPrev').onclick = () => render(-1);
+  $('#mNext').onclick = () => render(1);
+  $('#mNow').onclick = async () => { const n = await api('now'); state.ym = n.ym; render(); };
+  $('#fPrev').onclick = () => $('#mPrev').click();                // 一番下の月ナビは、上の月ナビと同じ動き
+  $('#fNext').onclick = () => $('#mNext').click();
+  $('#fNow').onclick = () => $('#mNow').click();
+  /* 請求書PDF（月間分析の見出しの右。左が楽天、右がイオン） */
+  const takePdfs = async (files, card) => {
+    const msgs = [];
+    for (const f of files) {
+      const b = new Uint8Array(await f.arrayBuffer()); let s = '';
+      for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+      const r = await api('bill_pdf', { name: f.name, b64: btoa(s), card });
+      msgs.push(r.ok ? `<span class="ok">${tagCard(r.card)} ${U.ymLabel(r.ym)}の請求額 ${U.yen(r.amount)} を取り込みました${r.old != null && r.old !== r.amount ? `（前の値 ${U.yen(r.old)}）` : ''}</span>`
+                     : `<span class="neg">${U.esc(r.file)}：${U.esc(r.message)}</span>`);
+    }
+    $('#pdfMsg').innerHTML = msgs.join('<br>');
+    if (state.tab === 'month') renderMonthAn();                 // 取り込んだ請求額をすぐ見出しに出す
+    if (state.tab === 'ai') fillMonthHead();
+  };
+  [['#pdfDrop', '#pdfIn'], ['#pdfDropAeon', '#pdfInAeon']].forEach(([ds, is]) => {
+    const drop = $(ds), inp = $(is), card = drop.dataset.card;
+    inp.onchange = () => { takePdfs([...inp.files], card); inp.value = ''; };
+    drop.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); inp.click(); } };
+    ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('on'); }));
+    ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('on'); }));
+    drop.addEventListener('drop', e => takePdfs([...e.dataTransfer.files].filter(f => /\.pdf$/i.test(f.name) || f.type === 'application/pdf'), card));
+  });
+  $('#monthBlocks').addEventListener('click', e => {               // 「詳細」：明細タブのその区分へ
+    const btn = e.target.closest('.detailbtn'); if (!btn) return;
+    state.listFocus = JSON.parse(btn.dataset.cats);
+    $('#listMsg').innerHTML = '';
+    $('#tabs button[data-tab=list]').click();
+  });
+  ['#monthBlocks'].forEach(sel => {
+    $(sel).onclick = e => { const c = e.target.dataset.save; if (!c) return;
+      setting('cat_target', { cat: c, value: document.querySelector(`${sel} input[data-cat="${c}"]`).value }); };
+    $(sel).onkeydown = e => { if (e.key === 'Enter' && e.target.dataset.cat) e.target.parentElement.querySelector('button').click(); };
+  });
+  $('#calTable').onclick = e => { const btn = e.target.closest('[data-detail]'); if (!btn) return;      // 「詳細」だけで開く
+    const td = btn.closest('td[data-day]'); if (!td) return;
+    state.calDay = state.calDay === td.dataset.day ? null : td.dataset.day;
+    document.querySelectorAll('#calTable td.mn-sel').forEach(x => x.classList.remove('mn-sel'));
+    if (state.calDay) td.classList.add('mn-sel');
+    renderCalDay(); if (state.calDay) $('#calDay').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); };
+  $('#maTotalSave').onclick = () => setting('month_target', { value: $('#maTotalIn').value });   // この月の全体の目標
+  $('#maTotalIn').onkeydown = e => { if (e.key === 'Enter') $('#maTotalSave').click(); };
+  $('#aiRun').onclick = async () => {
+    if (aiWaiting) return;                                         // 2回押しを防ぐ
+    setAiBusy(true);
+    $('#aiMsg').innerHTML = '<div class="msg">AI が明細を読み解いています（20〜40秒）。ほかのタブを見ていても大丈夫です。</div>';
+    let r; try { r = await api('ai_start', { ym: state.ym }); } catch (e) { r = { ok: false, message: String(e) }; }
+    if (!r.ok && !r.running) { setAiBusy(false); $('#aiMsg').innerHTML = `<div class="msg err">${U.esc(r.message)}</div>`; return; }
+    waitAi();
+  };
+  $('#yPrev').onclick = () => { renderYear(-1); };
+  $('#yNext').onclick = () => { renderYear(1); };
+  $('#yNow').onclick = () => { state.yr = null; renderYear(0); };
+  $('#yChartTog').onclick = e => { const v = e.target.dataset.v; if (v) { state.ychart = v; renderYear(0); } };
+  $('#yTable').onclick = e => { const td = e.target.closest('td[data-ym]'); if (td) { state.ym = td.dataset.ym; state.tab = 'month'; render(); } };
+  let noteTimer = null;
+  $('#maNote').addEventListener('input', e => { clearTimeout(noteTimer); const ym = e.target.dataset.ym, v = e.target.value;
+    $('#maNoteState').textContent = '保存中…';
+    noteTimer = setTimeout(async () => { await api('save_month_note', { ym, text: v }); $('#maNoteState').textContent = '保存しました'; }, 600); });
+  let calMemoTimer = null;
+  $('#calMemo').addEventListener('input', e => { clearTimeout(calMemoTimer); const ym = e.target.dataset.ym, v = e.target.value;
+    $('#calMemoState').textContent = '保存中…';
+    calMemoTimer = setTimeout(async () => { await api('save_cal_memo', { ym, text: v }); $('#calMemoState').textContent = '保存しました'; }, 600); });
+  const lsTimer = {};                                              // 明細タブのタイトル・コメント（月間分析と同じもの。欄ごとに保存）
+  [['#lsNote', 'save_month_note'], ['#lsComment', 'save_month_comment']].forEach(([sel, fn]) => $(sel).addEventListener('input', e => {
+    clearTimeout(lsTimer[sel]); const ym = e.target.dataset.ym, v = e.target.value;
+    $('#lsNoteState').textContent = '保存中…';
+    lsTimer[sel] = setTimeout(async () => { await api(fn, { ym, text: v }); $('#lsNoteState').textContent = '保存しました'; }, 600); }));
+  let commentTimer = null;
+  $('#maComment').addEventListener('input', e => { clearTimeout(commentTimer); const ym = e.target.dataset.ym, v = e.target.value;
+    $('#maNoteState').textContent = '保存中…';
+    commentTimer = setTimeout(async () => { await api('save_month_comment', { ym, text: v }); $('#maNoteState').textContent = '保存しました'; }, 600); });
+  document.querySelectorAll('.pane').forEach(p => {
+    const card = p.dataset.card, drop = p.querySelector('.drop'), inp = p.querySelector('input[type=file]');
+    inp.onchange = () => { takeFile(card, inp.files[0]); inp.value = ''; };
+    drop.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); inp.click(); } };
+    ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('on'); }));
+    ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('on'); }));
+    drop.addEventListener('drop', e => takeFile(card, e.dataTransfer.files[0]));
+  });
+  /* スキャン：ブラウザに表示した明細ページを画像で撮って読む */
+  const scanPanel = $('#scanPanel');
+  const doScan = async card => {
+    renderPlan(null); paneMsg('rakuten', '', ''); paneMsg('aeon', '', '');
+    scanPanel.classList.remove('hidden');
+    scanPanel.innerHTML = `<h2>${tagCard(card)} スキャン中…</h2><p class="sub" style="margin:0">アプリが一瞬しまわれて、画面を撮ります。読み取りに10〜30秒かかります。そのままお待ちください。</p>`;
+    const r = await api('scan', { card });
+    if (!r.ok) { scanPanel.innerHTML = `<h2>${tagCard(card)} スキャン</h2><div class="msg err">${U.esc(r.message)}</div><div class="row" style="margin-top:10px"><button class="btn ghost" id="scanClose">閉じる</button></div>`;
+      $('#scanClose').onclick = async () => { await api('scan_clear', { card }); scanPanel.classList.add('hidden'); }; return; }
+    scanPanel.innerHTML = `<h2>${tagCard(card)} スキャン：${r.shots}回目</h2>
+      ${r.warn ? `<div class="msg err" style="margin:0 0 8px">${U.esc(r.warn)}</div>` : ''}
+      ${r.fixed && r.fixed.length ? `<p class="sub" style="margin:0 0 6px">読み違いを直しました：${r.fixed.map(f => `${U.esc(f.from)} → <b>${U.esc(f.to)}</b>`).join('　／　')}</p>` : ''}
+      <p style="margin:0 0 6px">この画面で <b>${r.read}件</b> 読み取り、新しく <b>${r.added}件</b> 足しました。これまでの合計 <b>${r.n}件</b>${r.from ? `（${r.from}〜${r.to}）` : ''}${r.pay_title ? `　${U.esc(r.pay_title)}` : ''}</p>
+      ${r.last.length ? `<p class="sub" style="margin:0 0 8px">この画面の最後の行：${r.last.map(x => `${U.esc(x.date)} ${U.esc(x.shop)} ${x.amount == null ? '-' : U.yen(x.amount)}`).join('　／　')}</p>` : ''}
+      <p class="sub" style="margin:0 0 8px">明細が画面の下に続いているときは、ブラウザを下へスクロールしてから「続けてスキャン」を押してください。重なって写った行は1回だけ数えます。</p>
+      <div class="row"><button class="btn" id="scanMore">続けてスキャン</button><button class="btn" id="scanPlan">この内容で取込の確認へ</button><button class="btn ghost" id="scanStop">やめる</button></div>`;
+    $('#scanMore').onclick = () => doScan(card);
+    $('#scanPlan').onclick = async () => { const P = await api('scan_plan', { card }); scanPanel.classList.add('hidden');
+      if (!P.ok) { paneMsg(card, 'err', P.message); return; } renderPlan(P); $('#preview').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); };
+    $('#scanStop').onclick = async () => { await api('scan_clear', { card }); scanPanel.classList.add('hidden'); };
+  };
+  document.querySelectorAll('.scanbtn').forEach(b => b.onclick = () => doScan(b.dataset.scan));
+  document.querySelectorAll('.clipbtn').forEach(b => b.onclick = async () => {
+    const card = b.dataset.clip; paneMsg('rakuten', '', ''); paneMsg('aeon', '', '');
+    const P = await api('plan_clipboard', { card });
+    if (!P.ok) { renderPlan(null); paneMsg(card, 'err', P.message); return; }
+    renderPlan(P); $('#preview').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  });
+  $('#dupTable').onclick = async e => { const id = e.target.dataset.restore; if (id) { await api('restore_dup', { id }); render(); } };
+  $('#stCheck').onclick = checkStatement;
+  $('#btnGh').onclick = realGitPush;
+  $('#printTabs').onclick = e => { const b = e.target.closest('[data-ptab]'); if (!b) return;
+    state.printTab = b.dataset.ptab; $('#printMsg').innerHTML = ''; renderPrint(); };
+  $('#previewClose').onclick = () => { state.previewOpen = null; $('#printPreview').classList.add('hidden'); };
+  $('#printList').addEventListener('click', async e => {
+    const pv = e.target.closest('[data-preview]'); if (pv) { $('#printMsg').innerHTML = ''; showPreview(pv.dataset.preview); return; }
+    const b = e.target.closest('[data-print]'); if (!b) return;
+    b.disabled = true; const label = b.textContent; b.textContent = '作成中…';
+    const r = await api('print_' + b.dataset.print, { ym: state.ym });
+    b.disabled = false; b.textContent = label;
+    $('#printMsg').innerHTML = `<div class="msg ${r.ok ? 'ok' : 'err'}">${U.esc(r.message)}</div>`;
+  });
+  $('#txFilter').onclick = e => { const f = e.target.dataset.f; if (f) { state.txf = f; renderStatement();
+    document.querySelectorAll('#txFilter button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.f === state.txf))); } };
+  $('#chartFilter').onclick = e => { const f = e.target.dataset.f; if (f) { state.chartf = f; render(); } };
+  $('#listFilter').onclick = e => { const f = e.target.dataset.f; if (f) { state.listf = f; render(); } };
+  $('#ruleFilter').onclick = e => { const f = e.target.dataset.f; if (f) { state.listf = f; render(); } };
+  /* メモ：打ち終えて0.4秒後に1件だけ保存 */
+  const timers = {};
+  /* 明細を手で直す（店名・金額） */
+  $('#grpTable').addEventListener('click', async e => {
+    const eb = e.target.closest('[data-edit]');
+    if (eb) {
+      const td = eb.closest('td.shopcell');
+      td.innerHTML = `<input class="editshop" value="${U.esc(td.dataset.shop)}" aria-label="店名"> <input class="editamt" type="number" value="${td.dataset.amount}" aria-label="金額" style="width:100px"> 円
+        <button class="btn small" data-editsave="${td.dataset.id}">保存</button> <button class="btn ghost small" data-editcancel="1">やめる</button>`;
+      td.querySelector('.editshop').focus();
+      return;
+    }
+    const sv = e.target.closest('[data-editsave]');
+    if (sv) {
+      const td = sv.closest('td.shopcell');
+      const r = await api('edit_txn', { id: sv.dataset.editsave, shop: td.querySelector('.editshop').value, amount: td.querySelector('.editamt').value });
+      if (!r.ok) { alert(r.message); return; }
+      await render(); $('#listMsg').innerHTML = `<div class="msg ok">${U.esc(r.message)}</div>`;
+      return;
+    }
+    if (e.target.closest('[data-editcancel]')) render();
+  });
+  $('#grpTable').addEventListener('change', async e => {           // 「注目」のチェック
+    const c = e.target.closest('.flagchk'); if (!c) return;
+    const r = await api('set_flag', { id: c.dataset.flag, on: c.checked });
+    document.querySelectorAll(`#grpTable .flagchk[data-flag="${c.dataset.flag}"]`).forEach(x => { x.checked = r.flag; x.closest('td').classList.toggle('on', r.flag); });
+  });
+  $('#grpTable').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.target.matches('.editshop, .editamt')) e.target.closest('td').querySelector('[data-editsave]').click();
+    if (e.key === 'Escape' && e.target.matches('.editshop, .editamt')) render();
+  });
+  ['#grpTable', '#ruleGrp', '#searchTbl'].forEach(sel => $(sel).addEventListener('input', e => {
+    const id = e.target.dataset.memo; if (!id) return;
+    clearTimeout(timers[id]); const v = e.target.value;
+    timers[id] = setTimeout(() => api('save_memo', { id, memo: v }), 400);
+  }));
+  $('#ruleGrp').addEventListener('change', async e => {
+    const shop = e.target.dataset.shop; if (!shop) return;
+    const mode = document.querySelector('input[name=fixMode]:checked').value;
+    const r = await api('change_category', { id: e.target.dataset.id, shop, cat: e.target.value, mode });
+    state.lastRule = r.rule_id || null; await render();
+    $('#ruleMsg').innerHTML = `<div class="msg ok">${U.esc(r.message)}</div>`;
+    if (r.mode === 'rule') $('#ruleTable').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  });
+  /* 店名で検索（明細タブの一番下）。期間は開始月〜終了月（はじめは今月） */
+  fillSearchMonths = async () => {
+    const m = await api('months', {}), opts = m.months.slice().reverse().map(x => `<option value="${x}">${U.ymLabel(x)}</option>`).join('');
+    const f = $('#searchFrom'), to = $('#searchTo'), vf = f.value || state.ym || m.this, vt = to.value || state.ym || m.this;
+    f.innerHTML = opts; to.innerHTML = opts; f.value = vf; to.value = vt;
+  };
+  const doSearch = async () => {
+    const q = $('#searchQ').value.trim(); state.searchQ = q;
+    if (!q) { $('#searchTotal').textContent = ''; $('#searchTbl tbody').innerHTML = '<tr><td colspan="6" class="sub">店名を入れて「検索」を押してください。</td></tr>'; return; }
+    const d = await api('search', { q, card: state.listf, ym_from: $('#searchFrom').value, ym_to: $('#searchTo').value });
+    const per = d.from === d.to ? U.ymLabel(d.from) : `${U.ymLabel(d.from)}〜${U.ymLabel(d.to)}`;
+    $('#searchTotal').textContent = `「${q}」 ${per}　${d.n}件・${U.yen(d.sum)}${d.limited ? '（多いので新しい順に300件まで）' : ''}`;
+    $('#searchTbl tbody').innerHTML = d.n ? groupRowsHtml(d.groups, true, d.categories) : '<tr><td colspan="6" class="sub">見つかりませんでした。</td></tr>';
+  };
+  const renderTags = tags => { $('#searchTags').innerHTML = (tags || []).map(x => `<span class="stag"><button class="stag-go" data-tag="${U.esc(x)}">${U.esc(x)}</button><button class="stag-x" data-tagx="${U.esc(x)}" aria-label="${U.esc(x)}のタグを外す">×</button></span>`).join('')
+      || '<span class="sub">よく探す店名は「＋タグに追加」でタグにできます。</span>'; };
+  loadTags = async () => { const s = await api('settings', { ym: state.ym }); renderTags(s.s.search_tags); };
+  $('#searchTags').onclick = async e => {
+    const go = e.target.closest('[data-tag]'), x = e.target.closest('[data-tagx]');
+    if (go) { $('#searchQ').value = go.dataset.tag; doSearch(); }
+    if (x) { const r = await api('update_settings', { ym: state.ym, action: 'search_tag_remove', payload: { tag: x.dataset.tagx } }); loadTags(); $('#searchMsg').innerHTML = `<div class="msg ok">${U.esc(r.message)}</div>`; }
+  };
+  $('#searchTagAdd').onclick = async () => {
+    const r = await api('update_settings', { ym: state.ym, action: 'search_tag_add', payload: { tag: $('#searchQ').value } });
+    $('#searchMsg').innerHTML = `<div class="msg ${r.ok ? 'ok' : 'err'}">${U.esc(r.message)}</div>`; loadTags();
+  };
+  $('#searchBtn').onclick = doSearch;
+  $('#searchQ').onkeydown = e => { if (e.key === 'Enter') doSearch(); };
+  $('#searchFrom').onchange = $('#searchTo').onchange = () => { if ($('#searchQ').value.trim()) doSearch(); };
+  $('#searchClear').onclick = () => { $('#searchQ').value = ''; $('#searchMsg').innerHTML = ''; doSearch(); };
+  $('#searchTbl').addEventListener('change', async e => {
+    const shop = e.target.dataset.shop; if (!shop) return;
+    const mode = document.querySelector('input[name=searchMode]:checked').value;
+    const r = await api('change_category', { id: e.target.dataset.id, shop, cat: e.target.value, mode });
+    state.lastRule = r.rule_id || null; await render(); await doSearch();
+    $('#searchMsg').innerHTML = `<div class="msg ok">${U.esc(r.message)}</div>`;
+  });
+  $('#searchTbl').addEventListener('click', async e => { const id = e.target.dataset.unmanual; if (!id) return;
+    await api('clear_manual', { id }); await render(); await doSearch(); $('#searchMsg').innerHTML = '<div class="msg ok">手動修正を解除し、ルールの区分に戻しました。</div>'; });
+  $('#ruleGrp').addEventListener('click', async e => { const id = e.target.dataset.unmanual; if (!id) return;
+    await api('clear_manual', { id }); await render(); $('#ruleMsg').innerHTML = '<div class="msg ok">手動修正を解除し、ルールの区分に戻しました。</div>'; });
+  /* 設定 */
+  $('#setTargetsSave').onclick = () => { const defaults = {}, month = {}, ratios = {}, notes = {};
+    document.querySelectorAll('#setTargets input[data-def]').forEach(i => defaults[i.dataset.def] = i.value);
+    document.querySelectorAll('#setTargets input[data-cur]').forEach(i => month[i.dataset.cur] = i.value);
+    document.querySelectorAll('#setTargets input[data-ratio]').forEach(i => ratios[i.dataset.ratio] = i.value);
+    document.querySelectorAll('#setTargets input[data-note]').forEach(i => notes[i.dataset.note] = i.value);
+    setting('targets', { defaults, month, ratios, notes }); };
+  $('#setImpSave').onclick = () => setting('important', { important: $('#setImp').value, top: $('#setTop').value });
+  document.querySelectorAll('input[name=setTheme]').forEach(r => r.onchange = () => setting('theme', { value: r.value }));
+  $('#setAnalysis').onclick = e => {
+    if (e.target.dataset.ac !== undefined) setting('analysis_toggle', { cat: e.target.dataset.ac, on: e.target.checked });
+    else if (e.target.dataset.acmv !== undefined) setting('analysis_move', { index: Number(e.target.dataset.acmv), dir: Number(e.target.dataset.d) });
+  };
+  $('#setCats').onclick = e => { if (e.target.dataset.catmv !== undefined) setting('category_move', { index: Number(e.target.dataset.catmv), dir: Number(e.target.dataset.d) }); };
+  $('#setCats').addEventListener('change', e => { const old = e.target.dataset.catOld; if (old) setting('category_rename', { old, new: e.target.value }).then(r => { if (!r.ok) e.target.value = old; }); });
+  $('#setCatAdd').onclick = () => setting('category_add', { name: $('#setCatNew').value }).then(r => { if (r.ok) $('#setCatNew').value = ''; });
+  $('#setExport').onclick = async () => { $('#setExportBox').value = await api('export'); setMsg('書き出しました。コピーして保管してください。'); };
+  $('#setCopy').onclick = async () => { const b = $('#setExportBox'); if (!b.value) b.value = await api('export');
+    b.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) {} setMsg(ok ? 'コピーしました。' : '選択した内容を手動でコピーしてください（Ctrl+C）。'); };
+  $('#setImport').onclick = async () => { const text = $('#setImportBox').value.trim(); if (!text) return setMsg('バックアップの内容を貼り付けてください。', 'err');
+    if (!confirm('いまのデータを、貼り付けた内容で置き換えますか？')) return;
+    try { const r = await api('import_backup', { text }); $('#setImportBox').value = ''; await render(); setMsg(`読み込みました（明細${r.n}件）。`); } catch (e) { setMsg('読み込めませんでした：' + e, 'err'); } };
+  $('#setReset').onclick = async () => { if (!confirm('取込データ・目標・追加ルール・メモ・設定をすべて消しますか？\n先に「書き出す」でバックアップを取っておくと安心です。')) return;
+    if (!confirm('本当に消しますか？この操作は元に戻せません。')) return;
+    await api('clear_all'); state.ym = null; await render(); setMsg('すべてのデータを消しました。'); };
+  /* 30秒ごとの自動更新（入力中は止める・表示だけのタブのみ） */
+  setInterval(() => { const a = document.activeElement;
+    if (['dash', 'month', 'cal', 'year'].includes(state.tab) && !(a && a.matches('input,select,textarea'))) render(); }, 30000);
+}
+
+function start() { wire(); render(); }
+if (window.qt && window.qt.webChannelTransport) {
+  new QWebChannel(qt.webChannelTransport, ch => { bridge = ch.objects.bridge; start(); });
+} else { start(); }
+</script>
+</body>
+</html>

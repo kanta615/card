@@ -1,0 +1,941 @@
+<!doctype html>
+<!--
+=============================================
+card_ui.html
+更新日: 2026-10-11
+変更履歴:
+  2026-10-11 v1.2 取込タブの「勘定科目別の利用額」を月間分析タブの一番下へ移した（カードの絞り込み付き）。
+                  月間分析の各ブロックを「利用回数 ○回　利用額 ¥○ ／ 残額 ¥○（前月繰越）」の表示に変更。
+  2026-10-11 v1.1 イオンの「コピペ」ボタンを使えるようにした（暮らしのマネーサイトの明細ページのコピー）。
+  2026-10-11 v1.0 取込の確認に「ファイル（コピー）に無いので外れる明細」を赤字で一覧表示（コピーが一部だけのときの消し過ぎを防ぐ）。
+  2026-10-11 v0.9 取込タブの「楽天カード」「イオンカード」の右に「コピペ」ボタンを追加（まずは楽天。クリップボードから読む）。
+                  ダッシュボードの「月間」を月間分析タブへ、「今週と全週の一覧」を週間分析タブへ移した。
+  2026-10-11 v0.8 取込の確認に、イオンの「ご利用明細」CSVの今回ご請求金額・お支払い日と、明細の合計を表示。
+  2026-10-11 v0.7 取込の確認に、楽天e-NAVIの明細CSVのキャンセル（返金・マイナスで取り込み）と分割払いの件数を表示。
+  2026-10-11 v0.6 タブの行の右端に出ていた上下の矢印（スクロールバー）を消した。
+                  カレンダー下段の「月の利用合計」を「食費1回分」（過去60日の食費÷60÷3）に変更。
+                  ダッシュボードの次回支払を、締め日ごと（楽天：1日〜末日、イオン：11日〜翌月10日）の
+                  今月・先月の集計と、本日時点の次回支払に変更。
+  2026-10-11 v0.5 カレンダーの金額を色分け（1万円超はホワイトイエロー、2万円超はレッド）。
+                  ルールタブの「この明細だけ」を「イレギュラー処理（手動でこの明細だけ変更）」に。
+                  タブを「ダッシュボード・明細・カレンダー・週間分析・月間分析・年間分析・AI分析・取込・ルール・設定」に並べ替え、
+                  年間分析タブ（中身は今後）を追加。
+  2026-10-11 v0.4 見出し「Card Management」を2段階大きく。明細タブの件数・合計を大きく（年月は外した）。
+                  ダッシュボードの次回支払に、その月の明細の合計を表示。週間分析の先月・昨年の比較を外して元に戻した。
+                  カレンダーを「利用日ごとの利用額」に変更し、日付を押すとその日の明細を下に出すようにした。
+  2026-10-11 v0.3 見出しを「Card Management　Ver.1」に。ダッシュボード2段目を「次回支払（左・大きく）／月間目標（右）」に変更し、
+                  前月からの繰越の表示を削除。週間・月間分析の各ブロックに「先月・昨年」の利用額を追加。
+                  月間分析とAI分析の間に「カレンダー」タブを追加（monitor14の月次カレンダーと同じ形で、支払額を表示）。
+  2026-10-11 v0.2 配色を添付（プレビュー）と同じ明るいシルバー系に固定。Windows のダークモードに引きずられて
+                  濃紺になっていたため、「端末に合わせる」をやめ、ライト／ダークは設定タブで選んだときだけ切り替える。
+                  画面の表示中に起きたエラーを、画面上部の赤い帯と黒い画面の両方に出すようにした。
+  2026-10-11 v0.1 新規作成。プレビュー v1.0 の画面（8タブ・配色・レイアウト）をそのまま使い、
+                  JS は表示だけにした（計算・判定は Python の card_logic.py）。
+                  Python とは QWebChannel の bridge.api() でやり取りする。
+=============================================
+-->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light only">
+<title>Card Management</title>
+<script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+<style>
+:root{
+  --bg:#EEF3F9; --panel:#FFFFFF; --panel2:#F6F9FD; --ink:#12233B; --sub:#4E6688; --line:#D3DEEC;
+  --track:#E1E9F4; --accent:#1F63D6; --accentInk:#FFFFFF; --warnBg:#FFF4D6; --warnInk:#7A5200;
+  --errBg:#FDE8E8; --errInk:#9B1C1C; --okBg:#E3F6EC; --okInk:#11603A;
+  --rak:#BF1E2E; --rakBg:#FBE5E7; --aeon:#7A2E8E; --aeonBg:#F3E6F7;
+  --forbid:#9A9DA3; --forbidLine:#6F7379;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+  color-scheme:light;
+}
+:root[data-theme="dark"]{
+  --bg:#0D1828; --panel:#13233A; --panel2:#182B46; --ink:#E6EEF9; --sub:#93A9C8; --line:#24395A;
+  --track:#1D3150; --accent:#5B95F2; --accentInk:#0D1828; --warnBg:#3A2E10; --warnInk:#F5D58A;
+  --errBg:#3B1A1D; --errInk:#F7B3B3; --okBg:#123426; --okInk:#9BE3BE;
+  --rak:#FF7A86; --rakBg:#3A1C22; --aeon:#D9A2EA; --aeonBg:#2E1D38;
+  --forbid:#8E9298; --forbidLine:#C4C7CC; color-scheme:dark; }
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Yu Gothic UI","Meiryo UI","Meiryo","Hiragino Sans",sans-serif;font-size:15px;line-height:1.6;font-feature-settings:"tnum" 1}
+.wrap{max-width:1080px;margin:0 auto;padding:16px}
+header.top{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap;margin:4px 0 12px}
+header.top h1{font-size:26px;margin:0;font-weight:700;letter-spacing:.02em}
+header.top .asof{color:var(--sub);font-size:13px}
+nav.tabs{display:flex;gap:4px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;border-bottom:2px solid var(--line);margin-bottom:16px}
+nav.tabs::-webkit-scrollbar{display:none}
+nav.tabs button{font:inherit;font-size:14px;background:none;border:0;border-bottom:3px solid transparent;margin-bottom:-2px;padding:8px 14px;color:var(--sub);cursor:pointer;white-space:nowrap}
+nav.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent);font-weight:700}
+nav.tabs button.soon{opacity:.5;cursor:default}
+nav.tabs button:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.ctl{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--sub)}
+select,input[type=number]{font:inherit;color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:6px 8px}
+input[type=number]{width:130px;text-align:right}
+.btn{font:inherit;font-size:14px;border-radius:6px;padding:6px 14px;cursor:pointer;border:1px solid var(--accent);background:var(--accent);color:var(--accentInk)}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn.small{padding:3px 10px;font-size:13px}
+h2{font-size:16px;margin:0 0 10px;font-weight:700}
+.sub{color:var(--sub);font-size:13px}
+/* rainbow bar */
+.barhead{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:6px}
+.barhead .pct{font-size:40px;font-weight:700;line-height:1}
+.barhead .nums{font-size:14px;color:var(--sub)}
+.barhead .nums b{color:var(--ink);font-weight:500}
+.bar{position:relative;height:30px;margin:6px 0 2px}
+.bar.mini{height:12px;margin:0}
+.bar .track{position:absolute;left:0;top:0;bottom:0;width:66.667%;background:var(--track);border-radius:6px;overflow:hidden}
+.bar .seg{position:absolute;top:0;bottom:0}
+.bar .forbidzone{position:absolute;left:66.667%;top:0;bottom:0;right:0;border:1px dashed var(--line);border-left:0;border-radius:0 6px 6px 0}
+.bar .over{position:absolute;top:0;bottom:0;left:66.667%;background:repeating-linear-gradient(-45deg,var(--forbid) 0 6px,var(--forbidLine) 6px 8px);border-radius:0 4px 4px 0}
+.bar .ideal{position:absolute;top:-6px;bottom:-6px;border-left:2px dashed var(--ink)}
+.bar .idealLabel{position:absolute;top:-24px;font-size:12px;color:var(--sub);white-space:nowrap;transform:translateX(-50%)}
+.ticks{position:relative;height:18px;font-size:12px;color:var(--sub)}
+.ticks span{position:absolute;transform:translateX(-50%)}
+.forbidLabel{position:absolute;left:83.33%;transform:translateX(-50%);top:-22px;font-size:12px;font-weight:700;color:var(--ink);white-space:nowrap}
+.mainbar{padding-top:22px}
+/* weeks */
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-weight:500;color:var(--sub);font-size:13px}
+td.num,th.num{text-align:right;white-space:nowrap}
+tr.cur td{background:var(--panel2)}
+.neg{color:var(--errInk);font-weight:500}
+.tag{display:inline-block;font-size:12px;font-weight:700;border-radius:5px;padding:0 7px;line-height:20px;white-space:nowrap}
+.tag.rak{color:var(--rak);background:var(--rakBg);border:1px solid var(--rak)}
+.tag.aeon{color:var(--aeon);background:var(--aeonBg);border:1px solid var(--aeon)}
+.tag.imp{color:var(--warnInk);background:var(--warnBg);border:1px solid var(--warnInk)}
+.tag.plan{color:var(--sub);border:1px dashed var(--sub)}
+.tag.rest{color:var(--okInk);background:var(--okBg)}
+.grid2{display:grid;grid-template-columns:1fr 1.6fr;gap:16px}
+.cards{display:flex;flex-direction:column;gap:10px}
+.cardsum{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel2)}
+.cardsum .v{font-size:20px;font-weight:700}
+.scroll{overflow-x:auto}
+/* import */
+.panes{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.pane h2{display:flex;align-items:center;gap:8px}
+.drop{display:block;border:2px dashed var(--line);border-radius:10px;padding:22px 12px;text-align:center;background:var(--panel2);cursor:pointer;transition:border-color .15s,background .15s}
+.drop.on{border-color:var(--accent);background:var(--track)}
+.drop p{margin:4px 0}
+.meta{font-size:13px;color:var(--sub);margin-top:10px;line-height:1.8}
+.meta b{color:var(--ink);font-weight:500}
+.msg{border-radius:8px;padding:10px 12px;margin-top:12px;font-size:14px}
+.msg.err{background:var(--errBg);color:var(--errInk)}
+.msg.ok{background:var(--okBg);color:var(--okInk)}
+.preview{border:2px solid var(--accent)}
+.counts{display:flex;gap:18px;flex-wrap:wrap;margin:6px 0 10px;font-size:14px}
+.counts b{font-size:22px;margin-right:4px}
+.filter{display:flex;gap:6px;margin-bottom:8px}
+.filter button{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:14px;padding:2px 12px;cursor:pointer}
+.filter button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);font-weight:700}
+.foot{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--sub);font-size:12px;margin:8px 0 24px}
+.linkbtn{font:inherit;font-size:12px;background:none;border:0;color:var(--accent);cursor:pointer;padding:0;text-decoration:underline}
+.catchart{display:flex;flex-direction:column;gap:6px}
+.catrow{display:grid;grid-template-columns:96px 1fr 132px;gap:10px;align-items:center;font:inherit;font-size:14px;color:var(--ink);background:none;border:0;border-radius:6px;padding:3px 4px;cursor:pointer;text-align:left}
+.catrow:hover{background:var(--panel2)}
+.catrow[aria-pressed="true"]{background:var(--track)}
+div.catrow{cursor:default}
+div.catrow:hover{background:none}
+.catrow .cbar{height:16px;background:var(--track);border-radius:4px;overflow:hidden}
+.catrow .cbar i{display:block;height:100%;background:var(--accent);border-radius:4px}
+.catrow .cbar i.un{background:var(--warnInk)}
+.catrow .cv{text-align:right;white-space:nowrap}
+.catrow .cv span{color:var(--sub);font-size:12px;margin-left:6px}
+.cattag{display:inline-block;font-size:12px;border:1px solid var(--accent);color:var(--accent);border-radius:5px;padding:0 7px;line-height:20px;white-space:nowrap}
+.cattag.un{border-color:var(--warnInk);color:var(--warnInk);background:var(--warnBg)}
+.rulecell{font-size:12px;color:var(--sub);white-space:nowrap}
+.monthbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 16px}
+.mnav{font:inherit;font-size:16px;width:36px;height:34px;border-radius:6px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);cursor:pointer}
+.mnav:disabled{opacity:.35;cursor:default}
+.mlabel{font-size:20px;font-weight:700;min-width:130px;text-align:center}
+.monthbar .sub{margin-left:auto}
+.grp td{padding:6px 10px}
+.grp tr.cat td{background:color-mix(in srgb,var(--accent) 15%,var(--panel));color:var(--ink);font-weight:700;border-top:1px solid color-mix(in srgb,var(--accent) 45%,var(--panel));border-bottom:1px solid color-mix(in srgb,var(--accent) 45%,var(--panel))}
+.grp tr.cat td:first-child{border-left:4px solid var(--accent)}
+.grp tr.cat td.cnt{font-weight:500;color:var(--sub)}
+.grp tr.item td:first-child{padding-left:18px}
+.wkchips{display:flex;gap:6px;flex-wrap:wrap}
+.wkchips button{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer;text-align:left;line-height:1.4}
+.wkchips button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);font-weight:700;background:color-mix(in srgb,var(--accent) 10%,var(--panel))}
+.wkchips button .sub{display:block;font-size:12px;font-weight:400}
+.wblock .bh{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+.wblock .bh h2{margin:0}
+.wblock .tgt{font-size:13px;color:var(--sub);display:flex;align-items:center;gap:6px}
+.wblock .tgt input{width:110px;padding:3px 6px}
+.wblock.total{border:2px solid var(--accent)}
+.memo{font:inherit;font-size:13px;width:100%;min-width:160px;color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:4px 8px}
+.memo:focus{border-color:var(--accent);background:var(--panel)}
+.catsel{font:inherit;font-size:13px;color:var(--ink);background:var(--panel2);border:1px solid var(--accent);border-radius:6px;padding:3px 6px}
+.grp td.kubun{white-space:nowrap}
+.rtbl tr.new td{background:color-mix(in srgb,var(--accent) 12%,var(--panel))}
+.kind{font-size:12px;border-radius:5px;padding:0 6px;line-height:20px;white-space:nowrap;display:inline-block}
+.kind.ui{color:var(--okInk);background:var(--okBg)}
+.kind.add{color:var(--accent);border:1px solid var(--accent)}
+.kind.init{color:var(--sub);border:1px dashed var(--sub)}
+.remain{margin-left:auto;font-size:15px;color:var(--sub);white-space:nowrap}
+.remain b{font-size:28px;font-weight:700;color:var(--ink);margin-left:4px}
+.remain.neg b{color:var(--errInk)}
+.remgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.remtile{border:1px solid var(--line);border-radius:8px;background:var(--panel2);padding:10px 14px}
+.remtile .nm{font-size:14px;font-weight:700}
+.remtile .v{font-size:28px;font-weight:700;line-height:1.3}
+.remtile .v.neg{color:var(--errInk)}
+.remtile .d{font-size:12px;color:var(--sub)}
+@media (max-width:760px){ .remgrid{grid-template-columns:repeat(2,1fr)} }
+.setgrid{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+.setgrid .panel{margin:0}
+.set h2{display:flex;align-items:center;gap:8px}
+.set h2 .no{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--accentInk);font-size:12px}
+.set .desc{font-size:13px;color:var(--sub);margin:-4px 0 10px}
+.set input[type=number]{width:120px}
+.set input[type=text]{font:inherit;color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:5px 8px}
+.set textarea{font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;width:100%;min-height:90px;color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:6px 8px}
+.set label.opt{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:14px}
+.set .line{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--line)}
+.set .line:last-child{border-bottom:0}
+.set .line .nm{flex:1}
+.set .mv{font:inherit;font-size:12px;width:28px;height:26px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:5px;cursor:pointer}
+.set .mv:disabled{opacity:.35;cursor:default}
+.set.wide{grid-column:1 / -1}
+.setmsg{position:sticky;top:8px;z-index:5}
+@media (max-width:760px){ .setgrid{grid-template-columns:1fr} }
+.nextpay{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.nextpay .lbl{font-size:15px;font-weight:700}
+.nextpay .v{font-size:34px;font-weight:700;line-height:1.1}
+.nextpay .sub{font-size:13px;line-height:1.7}
+.cmp{font-size:13px;color:var(--sub);white-space:nowrap;padding:2px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel2)}
+.cmp b{color:var(--ink);font-weight:700}
+/* カレンダー（monitor14 の月次カレンダーと同じ形） */
+.calhead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+.calsum{display:flex;gap:10px;flex-wrap:wrap}
+.calsum .pill{background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:6px 14px;font-size:12px;color:var(--sub);text-align:center}
+.calsum .pill b{display:block;font-size:17px;font-weight:700;color:var(--ink);margin-top:2px}
+.mn-cal{width:100%;border-collapse:separate;border-spacing:5px;table-layout:fixed}
+.mn-cal thead th{background:var(--panel2);color:var(--sub);font-size:12px;font-weight:700;padding:7px 0;border-radius:6px;text-align:center;border:1px solid var(--line)}
+.mn-cal thead th.sat{color:#2F6FD0} .mn-cal thead th.sun{color:#D0393E}
+.mn-cal td{height:84px;vertical-align:top;background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:6px 7px;position:relative}
+.mn-cal td.mn-off{opacity:.4}
+.mn-cal td.mn-today{border:2px solid var(--accent)}
+.mn-date{font-size:13px;font-weight:700;color:var(--ink);line-height:1}
+.mn-cal td.sat .mn-date{color:#2F6FD0} .mn-cal td.sun .mn-date{color:#D0393E}
+.mn-rec{margin-top:7px;display:flex;flex-direction:column;gap:4px}
+.mn-pill{border-radius:6px;padding:4px 6px;font-size:13px;font-weight:700;text-align:center;line-height:1.15;background:color-mix(in srgb,var(--accent) 14%,var(--panel));color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 40%,var(--panel))}
+.mn-pill.lv-mid{background:#FFF8D6;color:#7A5A00;border-color:#E8C95A}
+.mn-pill.lv-high{background:#E5484D;color:#FFFFFF;border-color:#C9363B}
+:root[data-theme="dark"] .mn-pill.lv-mid{background:#4A3F12;color:#FFE9A3;border-color:#8A7424}
+.mn-pill.blank{background:transparent;border:1px dashed var(--line);min-height:21px}
+.mn-cards{font-size:11px;color:var(--sub);text-align:center}
+.mn-kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:14px}
+.mn-kpi{background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:9px 7px;text-align:center}
+.mn-kpi .l{font-size:11px;color:var(--sub)} .mn-kpi .v{font-size:19px;font-weight:700;margin-top:3px}
+@media (max-width:760px){ .mn-kpis{grid-template-columns:repeat(2,1fr)} .mn-cal td{height:64px} }
+.bigtotal{font-size:24px;font-weight:700;color:var(--ink);letter-spacing:.01em}
+.mn-cal td.mn-clk{cursor:pointer}
+.mn-cal td.mn-clk:hover{border-color:var(--accent)}
+.mn-cal td.mn-sel{border:2px solid var(--accent);background:color-mix(in srgb,var(--accent) 6%,var(--panel))}
+.billtbl{margin-top:8px;font-size:14px;min-width:560px}
+.billtbl th,.billtbl td{padding:4px 10px}
+.billtbl td .sub{font-size:11px}
+.clipbtn:disabled{opacity:.45;cursor:default}
+.hidden{display:none}
+@media (max-width:760px){ .grid2,.panes{grid-template-columns:1fr} .barhead .pct{font-size:32px} .hide-sm{display:none} }
+@media (prefers-reduced-motion:reduce){ *{transition:none!important} }
+</style>
+
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>Card Management</h1>
+    <span class="asof">Ver.1</span>
+  </header>
+  <div id="errBar"></div>
+  <nav class="tabs" role="tablist" id="tabs">
+    <button role="tab" data-tab="dash" aria-selected="true">ダッシュボード</button>
+    <button role="tab" data-tab="list" aria-selected="false">明細</button>
+    <button role="tab" data-tab="cal" aria-selected="false">カレンダー</button>
+    <button role="tab" data-tab="week" aria-selected="false">週間分析</button>
+    <button role="tab" data-tab="month" aria-selected="false">月間分析</button>
+    <button role="tab" class="soon" title="今後作ります">年間分析</button>
+    <button role="tab" class="soon" title="今後検討">AI分析</button>
+    <button role="tab" data-tab="imp" aria-selected="false">取込</button>
+    <button role="tab" data-tab="rules" aria-selected="false">ルール</button>
+    <button role="tab" data-tab="settings" aria-selected="false">設定</button>
+  </nav>
+
+  <!-- 月の切替（ダッシュボード・取込で共通） -->
+  <div class="panel monthbar" id="monthBar">
+    <button class="mnav" id="mPrev" aria-label="前の月">◀</button>
+    <span class="mlabel" id="mLabel" aria-live="polite"></span>
+    <button class="mnav" id="mNext" aria-label="次の月">▶</button>
+    <button class="btn ghost small" id="mNow">今月</button>
+    <span class="sub" id="dbStamp"></span>
+  </div>
+
+  <!-- ダッシュボード -->
+  <section id="tab-dash">
+    <div class="panel">
+      <div class="row" style="justify-content:space-between;align-items:center">
+        <div>
+          <div class="nextpay">
+            <span class="lbl">次回支払</span>
+            <span class="v" id="npAmt"></span>
+            <span class="sub" id="npSub"></span>
+          </div>
+          <div class="scroll"><table class="billtbl" id="billTable"><thead><tr><th>カード</th><th>締め</th><th class="num">今月（締め前）</th><th class="num">先月（締め済み）</th><th class="num">次回支払</th></tr></thead><tbody></tbody></table></div>
+        </div>
+        <div class="row">
+          <label class="ctl">月間目標（基本） <input type="number" id="targetIn" min="0" step="1000"> 円</label>
+          <button class="btn small" id="targetSave">目標を保存</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="row" style="justify-content:space-between;margin-bottom:8px">
+        <h2 style="margin:0">週間残額</h2>
+        <span class="sub" id="wkRemainSub"></span>
+      </div>
+      <div class="remgrid" id="wkRemain"></div>
+    </div>
+
+    <div class="grid2">
+      <div class="panel">
+        <h2>カード別の利用額</h2>
+        <div class="cards" id="cardSums"></div>
+        <p class="sub" style="margin:10px 0 0">家族カード分も合算しています。集計は利用日ベースです。</p>
+      </div>
+      <div class="panel">
+        <h2 id="impTitle">重要明細</h2>
+        <div id="impBody"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 週間分析 -->
+  <section id="tab-week" class="hidden">
+    <div class="panel">
+      <div class="row" style="justify-content:space-between;margin-bottom:8px">
+        <h2 style="margin:0">週を選ぶ</h2>
+        <span class="sub">週の目標 ＝ 科目の月間目標 × 週の日数 ÷ 月の日数 ＋ 前週の繰越</span>
+      </div>
+      <div class="wkchips" id="wkChips"></div>
+    </div>
+    <div class="panel">
+      <h2 id="wTitle">今週</h2>
+      <div class="barhead"><span class="pct" id="wPct"></span><span class="nums" id="wNums"></span></div>
+      <div class="mainbar"><div class="bar" id="wBar"></div><div class="ticks" id="wTicks"></div></div>
+      <div class="scroll" style="margin-top:14px">
+        <table id="weekTable">
+          <thead><tr><th>週</th><th class="hide-sm">期間</th><th class="num">目標（繰越込み）</th><th class="num">実績</th><th class="num">残り</th><th style="width:28%">達成率</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="weekBlocks"></div>
+  </section>
+
+  <!-- 月間分析 -->
+  <section id="tab-month" class="hidden">
+    <div class="panel">
+      <div class="row" style="justify-content:space-between">
+        <h2 style="margin:0" id="maTitle">月の目標</h2>
+        <span class="sub">月の目標 ＝ 科目の月間目標 ＋ 前月の繰越（残りはプラス、超過はマイナス）</span>
+      </div>
+      <p class="sub" id="maProgress" style="margin:6px 0 0"></p>
+    </div>
+    <div class="panel">
+      <h2>月間</h2>
+      <div class="barhead"><span class="pct" id="mPct"></span><span class="nums" id="mNums"></span></div>
+      <div class="mainbar"><div class="bar" id="mBar"></div><div class="ticks" id="mTicks"></div></div>
+    </div>
+    <div id="monthBlocks"></div>
+    <div class="panel">
+      <div class="row" style="justify-content:space-between;margin-bottom:8px">
+        <h2 style="margin:0">勘定科目別の利用額</h2>
+        <span class="sub" id="catTotal"></span>
+      </div>
+      <div class="filter" id="chartFilter">
+        <button aria-pressed="true" data-f="all">すべて</button>
+        <button aria-pressed="false" data-f="rakuten">楽天</button>
+        <button aria-pressed="false" data-f="aeon">イオン</button>
+      </div>
+      <div class="catchart" id="catChart"></div>
+      <p class="sub" style="margin:10px 0 0">月ナビで選んだ月の明細を、区分ごとに合計しています（明細タブと同じ数え方）。</p>
+    </div>
+  </section>
+
+  <!-- 設定 -->
+  <section id="tab-settings" class="hidden">
+    <div class="setmsg" id="setMsg"></div>
+    <div class="setgrid">
+      <div class="panel set wide">
+        <h2><span class="no">1</span>目標金額</h2>
+        <p class="desc">「毎月の初期値」は、目標を入れていない月に使われます。「この月の目標」は上の◀▶で選んだ月だけに効きます（空欄なら初期値）。</p>
+        <div class="scroll"><table id="setTargets"><thead><tr><th>区分</th><th class="num">毎月の初期値</th><th class="num" id="setTargetsYm">この月の目標</th></tr></thead><tbody></tbody></table></div>
+        <div class="row" style="margin-top:10px"><button class="btn" id="setTargetsSave">目標を保存</button><span class="sub" id="setTargetsNote"></span></div>
+      </div>
+      <div class="panel set">
+        <h2><span class="no">2</span>繰越</h2>
+        <p class="desc">使い残しは次の期間の目標に足し、使いすぎは次の期間の目標から引きます。</p>
+        <label class="opt"><input type="checkbox" id="setCarryMonth"> 月→月の繰越をする</label>
+        <label class="opt"><input type="checkbox" id="setCarryWeek"> 週→週の繰越をする（同じ月の中）</label>
+        <label class="opt">繰越を始める月 <select id="setCarryStart"></select></label>
+      </div>
+      <div class="panel set">
+        <h2><span class="no">3</span>重要タグの金額</h2>
+        <p class="desc">1件の金額がこの金額以上の明細に、タグを付けてダッシュボードに出します。</p>
+        <label class="opt">重要 <input type="number" min="0" step="1000" id="setImp"> 円以上</label>
+        <label class="opt">最重要 <input type="number" min="0" step="1000" id="setTop"> 円以上</label>
+        <div class="row" style="margin-top:6px"><button class="btn small" id="setImpSave">保存</button></div>
+      </div>
+      <div class="panel set">
+        <h2><span class="no">4</span>週の始まり</h2>
+        <p class="desc">週間目標・週間残額の区切りが変わります。</p>
+        <label class="opt"><input type="radio" name="setWeek" value="1"> 月曜始まり</label>
+        <label class="opt"><input type="radio" name="setWeek" value="0"> 日曜始まり</label>
+      </div>
+      <div class="panel set">
+        <h2><span class="no">5</span>分析に出す科目</h2>
+        <p class="desc">週間分析・月間分析・週間残額に出す科目と、その並び順です。</p>
+        <div id="setAnalysis"></div>
+      </div>
+      <div class="panel set">
+        <h2><span class="no">6</span>区分の管理</h2>
+        <p class="desc">名前を書き換えると、ルール・目標・分析の表示もまとめて変わります。▲▼で並び順（区分の選択肢の順）を変えます。</p>
+        <div id="setCats"></div>
+        <div class="row" style="margin-top:8px"><input type="text" id="setCatNew" placeholder="新しい区分の名前"><button class="btn small" id="setCatAdd">区分を追加</button></div>
+      </div>
+      <div class="panel set">
+        <h2><span class="no">7</span>データの保管</h2>
+        <p class="desc">ルール・目標・メモ・取込データをまとめて書き出し、別の環境やバックアップから読み込めます。</p>
+        <div class="row"><button class="btn small" id="setExport">書き出す</button><button class="btn ghost small" id="setCopy">コピー</button></div>
+        <textarea id="setExportBox" readonly placeholder="「書き出す」を押すと、ここに内容が出ます"></textarea>
+        <textarea id="setImportBox" placeholder="バックアップの内容を貼り付けてください" style="margin-top:8px"></textarea>
+        <div class="row" style="margin-top:6px"><button class="btn small" id="setImport">読み込む</button><button class="btn ghost small" id="setReset">全データを消す</button></div>
+      </div>
+      <div class="panel set">
+        <h2><span class="no">8</span>表示</h2>
+        <p class="desc">画面の明るさを選びます。</p>
+        <label class="opt"><input type="radio" name="setTheme" value="light"> ライト（標準・シルバー系）</label>
+        <label class="opt"><input type="radio" name="setTheme" value="dark"> ダーク</label>
+      </div>
+    </div>
+  </section>
+
+  <!-- ルール -->
+  <section id="tab-rules" class="hidden">
+    <div class="panel">
+      <div class="row" style="justify-content:space-between;margin-bottom:8px">
+        <h2 style="margin:0">仕分けのルール</h2>
+        <span class="sub" id="ruleCount"></span>
+      </div>
+      <p class="sub" style="margin:0 0 8px">上から順に照合し、最初に一致したルールで区分を決めます。照合は正規化した店名に対する部分一致です。件数・金額は全期間の集計です。</p>
+      <div class="paneMsg" id="ruleMsg"></div>
+      <div class="scroll"><table class="rtbl" id="ruleTable"><thead><tr><th class="num">順</th><th>ID</th><th>照合する文字</th><th>区分</th><th>種類</th><th class="num">件数</th><th class="num">金額</th></tr></thead><tbody></tbody></table></div>
+    </div>
+    <div class="panel">
+      <div class="row" style="justify-content:space-between;margin-bottom:8px">
+        <h2 style="margin:0">明細（区分を選んで変更できます）</h2>
+        <span class="sub" id="ruleListTotal"></span>
+      </div>
+      <div class="row" style="margin:0 0 8px;gap:16px">
+        <span class="sub">区分を変えたとき：</span>
+        <label class="ctl"><input type="radio" name="fixMode" value="rule" checked> 同じ店すべて（ルールを先頭に追加）</label>
+        <label class="ctl"><input type="radio" name="fixMode" value="one"> イレギュラー処理（手動でこの明細だけ変更）</label>
+      </div>
+      <p class="sub" style="margin:0 0 8px">「イレギュラー処理」は、Amazonのように中身が毎回違う店に使います。変更した明細には「手動」の印が付き、ルールより優先されます。「解除」でルールの区分に戻ります。</p>
+      <div class="filter" id="ruleFilter">
+        <button aria-pressed="true" data-f="all">すべて</button>
+        <button aria-pressed="false" data-f="rakuten">楽天</button>
+        <button aria-pressed="false" data-f="aeon">イオン</button>
+      </div>
+      <div class="scroll"><table class="grp" id="ruleGrp"><thead><tr><th>科目／利用日</th><th>カード</th><th>店名</th><th>区分</th><th class="num">金額</th><th style="width:26%">メモ</th></tr></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- カレンダー -->
+  <section id="tab-cal" class="hidden">
+    <div class="panel">
+      <div class="calhead">
+        <h2 style="margin:0" id="calTitle">利用カレンダー</h2>
+        <div class="calsum" id="calSum"></div>
+      </div>
+      <p class="sub" style="margin:0 0 4px">明細タブの明細を、利用日ごとに合計して表示します（楽天とイオンの合算）。1万円を超えた日はホワイトイエロー、2万円を超えた日はレッドで表示します。日付を押すと、その日の明細が下に出ます。</p>
+      <div class="scroll"><table class="mn-cal" id="calTable"><thead><tr><th>月</th><th>火</th><th>水</th><th>木</th><th>金</th><th class="sat">土</th><th class="sun">日</th></tr></thead><tbody></tbody></table></div>
+      <div class="mn-kpis" id="calKpis"></div>
+    </div>
+    <div class="panel hidden" id="calDay"></div>
+  </section>
+
+  <!-- 明細 -->
+  <section id="tab-list" class="hidden">
+    <div class="panel">
+      <div class="row" style="justify-content:space-between;margin-bottom:8px">
+        <h2 style="margin:0">勘定科目別の明細</h2>
+        <span class="sub" id="listTotal"></span>
+      </div>
+      <div class="filter" id="listFilter">
+        <button aria-pressed="true" data-f="all">すべて</button>
+        <button aria-pressed="false" data-f="rakuten">楽天</button>
+        <button aria-pressed="false" data-f="aeon">イオン</button>
+      </div>
+      <div class="scroll"><table class="grp" id="grpTable"><thead><tr><th>科目／利用日</th><th>カード</th><th>店名</th><th>区分</th><th class="num">金額</th><th style="width:26%">メモ</th></tr></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- 取込 -->
+  <section id="tab-imp" class="hidden">
+    <div class="panes">
+      <div class="panel pane" data-card="rakuten">
+        <h2><span class="tag rak">楽天</span>楽天カード <button class="btn ghost small clipbtn" data-clip="rakuten" title="e-NAVIの明細ページで Ctrl+A → Ctrl+C してから押す">コピペ</button></h2>
+        <label class="drop" tabindex="0">
+          <input type="file" accept=".csv,.txt,text/csv,text/plain" class="hidden">
+          <p><b>ここにファイルをドロップ</b></p>
+          <p class="sub">またはクリックして選択</p>
+        </label>
+        <div class="meta"></div>
+        <div class="paneMsg"></div>
+      </div>
+      <div class="panel pane" data-card="aeon">
+        <h2><span class="tag aeon">イオン</span>イオンカード <button class="btn ghost small clipbtn" data-clip="aeon" title="暮らしのマネーサイトの明細ページで Ctrl+A → Ctrl+C してから押す">コピペ</button></h2>
+        <label class="drop" tabindex="0">
+          <input type="file" accept=".csv,.txt,text/csv,text/plain" class="hidden">
+          <p><b>ここにファイルをドロップ</b></p>
+          <p class="sub">またはクリックして選択</p>
+        </label>
+        <div class="meta"></div>
+        <div class="paneMsg"></div>
+      </div>
+    </div>
+
+    <div class="panel preview hidden" id="preview"></div>
+
+    <div class="panel">
+      <div class="row" style="justify-content:space-between;margin-bottom:6px">
+        <h2 style="margin:0">取込結果</h2>
+      </div>
+      <p class="sub" style="margin:0 0 8px">取込は置き換え方式です。ファイルに入っている期間の、そのカードの明細をいったん外し、ファイルの内容で入れ替えます。メモと手動修正は、同じ明細に引き継ぎます。</p>
+      <div class="scroll"><table id="logTable"><thead><tr><th>取込日時</th><th>カード</th><th>ファイル</th><th class="num">登録</th><th class="num">置き換えで外した</th><th class="num">ファイル内の重複</th><th class="num">エラー</th></tr></thead><tbody></tbody></table></div>
+    </div>
+
+    <div class="panel">
+      <h2>重複削除ログ</h2>
+      <p class="sub" style="margin:0 0 8px">同じ日・同じ店・同じ金額で本当に2回使ったときは「復元」で戻せます。復元した明細は、次の取込で再び削除されません。</p>
+      <div class="scroll"><table id="dupTable"><thead><tr><th>利用日</th><th>カード</th><th>店名</th><th class="num">金額</th><th class="hide-sm">削除日時</th><th></th></tr></thead><tbody></tbody></table></div>
+    </div>
+
+    <div class="panel">
+      <h2>取込済みの明細（勘定科目つき）</h2>
+      <div class="filter" id="txFilter">
+        <button aria-pressed="true" data-f="all">すべて</button>
+        <button aria-pressed="false" data-f="rakuten">楽天</button>
+        <button aria-pressed="false" data-f="aeon">イオン</button>
+      </div>
+      <p class="sub" id="txCount" style="margin:0 0 6px"></p>
+      <div class="scroll"><table id="txTable"><thead><tr><th>利用日</th><th>カード</th><th>店名</th><th>科目</th><th class="hide-sm">適用ルール</th><th class="hide-sm">利用者</th><th class="num">金額</th></tr></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+
+  <div class="foot">
+    <span>データはこのパソコンのDB「card_management」に保存されます。</span>
+    <span>初期化は「設定」タブの「7 データの保管」にあります。</span>
+  </div>
+</div>
+
+
+<script>
+/* ===== 表示だけを受け持つ JS（計算・判定は Python の card_logic.py） ===== */
+const CARDS = { rakuten: '楽天', aeon: 'イオン' };
+const U = {
+  yen: n => (n < 0 ? '−¥' : '¥') + Math.abs(Math.round(n)).toLocaleString('ja-JP'),
+  esc: s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),
+  wd: ['日','月','火','水','木','金','土'],
+  md: d => `${Number(d.slice(5,7))}/${Number(d.slice(8,10))}`,
+  mdw: d => `${U.md(d)}（${U.wd[new Date(d + 'T00:00:00Z').getUTCDay()]}）`,
+  slash: d => d ? d.replaceAll('-', '/') : '',
+  ymLabel: ym => `${ym.slice(0,4)}年${Number(ym.slice(5))}月`
+};
+const $ = s => document.querySelector(s);
+const tagCard = c => `<span class="tag ${c === 'rakuten' ? 'rak' : 'aeon'}">${CARDS[c]}</span>`;
+const colorOf = c => c === 'forbid' ? 'var(--forbidLine)' : c;
+const pctText = p => p >= 999 ? '目標0円' : Math.round(p) + '％';
+
+/* ── Python との連絡（Qt の窓では QWebChannel、確認用ブラウザでは /api） ── */
+let bridge = null;
+function api(fn, args) {
+  const req = JSON.stringify({ fn, args: args || {} });
+  return new Promise((resolve, reject) => {
+    const done = txt => { let o; try { o = JSON.parse(txt); } catch (e) { return reject('応答が読めません'); }
+      if (o.ok) resolve(o.data); else { showError(o.error); reject(o.error); } };
+    if (bridge) bridge.api(req, done);
+    else fetch('/api', { method: 'POST', body: req }).then(r => r.text()).then(done, e => { showError(String(e)); reject(e); });
+  });
+}
+function showError(msg) {
+  const el = $('#errBar'); if (!el) return;
+  el.innerHTML = msg ? `<div class="msg err">エラー：${U.esc(msg)}<br>このメッセージと、黒い画面に出た文字を送ってください。</div>` : '';
+}
+
+let state = { tab: 'dash', ym: null, txf: 'all', listf: 'all', cat: null, wk: null, wkYm: null, lastRule: null };
+
+/* ── レインボーバー（Python が返した塗り分けをそのまま描く） ── */
+function barHtml(bar, label = true) {
+  const X = p => (p / 150 * 100) + '%';
+  let h = '<div class="track"></div>' + bar.segs.map(s => `<div class="seg" style="left:${X(s.from)};width:${X(s.to - s.from)};background:${s.color};${s.from === 0 ? 'border-radius:6px 0 0 6px;' : ''}"></div>`).join('');
+  h += '<div class="forbidzone"></div>';
+  if (bar.over !== null && bar.over !== undefined) h += `<div class="over" style="width:${X(bar.over - 100)}"></div>`;
+  if (bar.ideal !== null && bar.ideal !== undefined && bar.ideal > 0 && bar.ideal < 100) h += `<div class="ideal" style="left:${X(bar.ideal)}"></div><div class="idealLabel" style="left:${X(bar.ideal)}">今日の理想ライン</div>`;
+  if (label && bar.over !== null && bar.over !== undefined) h += '<div class="forbidLabel">禁止エリア</div>';
+  return h;
+}
+function ticksHtml() { const X = p => (p / 150 * 100) + '%'; return [0, 30, 50, 70, 85, 100, 150].map(p => `<span style="left:${X(p)}">${p}${p === 100 ? '％' : ''}</span>`).join(''); }
+const blankBar = { segs: [], over: null, ideal: null };
+
+/* ── 月ナビ（全タブ共通） ── */
+async function renderNav(step) {
+  const n = await api('nav', { ym: state.ym, step: step || 0 });
+  state.ym = n.ym;
+  $('#mLabel').textContent = U.ymLabel(n.ym);
+  $('#mPrev').disabled = !n.has_prev; $('#mNext').disabled = !n.has_next;
+  $('#dbStamp').textContent = 'DB取り込み：' + Object.keys(CARDS).map(c => `${CARDS[c]} ${n.ingest[c] ? n.ingest[c].replaceAll('-', '') : '取得不可'}`).join(' ／ ');
+  document.documentElement.dataset.theme = n.theme === 'dark' ? 'dark' : 'light';
+}
+
+/* ── ダッシュボード ── */
+async function renderDash() {
+  const d = await api('dashboard', { ym: state.ym }), M = d.month, cn = d.carry_note;
+  $('#targetIn').value = M.base;
+  const B = d.billing, rng = x => `${U.md(x.start)}〜${U.md(x.end)}`;
+  $('#npAmt').textContent = U.yen(B.next_total);
+  $('#npSub').textContent = `本日（${U.slash(B.today)}）時点`;
+  $('#billTable tbody').innerHTML = Object.keys(CARDS).map(c => { const x = B.cards[c];
+    return `<tr><td>${tagCard(c)}</td><td class="sub">${c === 'rakuten' ? '末日締め' : '10日締め'}</td>
+      <td class="num">${U.yen(x.cur.amount)}<div class="sub">${rng(x.cur)}</div></td>
+      <td class="num">${U.yen(x.prev.amount)}<div class="sub">${rng(x.prev)}</div></td>
+      <td class="num"><b>${U.yen(x.next.amount)}</b><div class="sub">${U.mdw(x.next.pay_date)}払い${x.next.closed ? '' : '（締め前）'}</div></td></tr>`; }).join('');
+  if (!d.tiles.length) { $('#wkRemainSub').textContent = ''; $('#wkRemain').innerHTML = '<p class="sub" style="margin:0">設定の「分析に出す科目」で科目を選んでください。</p>'; }
+  else { const w0 = d.tiles[0];
+    $('#wkRemainSub').textContent = `第${w0.no}週 ${U.mdw(w0.start)}〜${U.mdw(w0.end)}${w0.is_today ? '（今週）' : ''}　週の目標 − 利用`;
+    $('#wkRemain').innerHTML = d.tiles.map(t => { const fut = t.state === 'future';
+      return `<div class="remtile"><div class="nm">${U.esc(t.cat)}</div><div class="v ${!fut && t.remain < 0 ? 'neg' : ''}">${fut ? '—' : U.yen(t.remain)}</div>
+        <div class="d">目標 ${U.yen(t.target)} ／ 利用 ${fut ? '—' : U.yen(t.actual)}${fut ? '' : `　<b style="color:${colorOf(t.color)}">${pctText(t.pct)}</b>`}</div></div>`; }).join(''); }
+  $('#cardSums').innerHTML = M.by_card.map(c => `<div class="cardsum"><span>${tagCard(c.card)} <span class="sub">${c.n}件</span></span><span class="v">${U.yen(c.sum)}</span></div>`).join('')
+    + `<div class="cardsum"><span>合計</span><span class="v">${U.yen(M.actual)}</span></div>`;
+  const I = d.important;
+  $('#impTitle').textContent = `重要明細（${I.threshold.toLocaleString('ja-JP')}円以上）`;
+  const rowsOf = list => `<div class="scroll"><table><tbody>${list.map(t => `<tr><td>${U.md(t.date)}</td><td>${tagCard(t.card)}</td><td>${U.esc(t.shop)}</td><td class="num">${t.level ? `<span class="tag imp">${t.level}</span> ` : ''}${U.yen(t.amount)}</td></tr>`).join('')}</tbody></table></div>`;
+  $('#impBody').innerHTML = (I.tagged.length ? rowsOf(I.tagged) : `<p style="margin:0 0 10px">この月に${I.threshold.toLocaleString('ja-JP')}円以上の明細はありません。</p>`)
+    + (I.largest.length ? `<p class="sub" style="margin:12px 0 4px">金額の大きい明細（上位5件）</p>${rowsOf(I.largest.map(t => ({ ...t, level: null })))}` : '');
+}
+
+/* ── 月間（全体）のバー：月間分析タブ ── */
+function fillMonthPanel(M) {
+  $('#mPct').textContent = pctText(M.pct); $('#mPct').style.color = colorOf(M.color);
+  $('#mNums').innerHTML = `利用 <b>${U.yen(M.actual)}</b> ／ 目標 <b>${U.yen(M.target)}</b> ／ 残り <b class="${M.remain < 0 ? 'neg' : ''}">${U.yen(M.remain)}</b>`;
+  $('#mBar').innerHTML = barHtml(M.bar); $('#mTicks').innerHTML = ticksHtml();
+}
+/* ── 選んだ週のバーと全週の一覧：週間分析タブ ── */
+function fillWeekPanel(M, wk) {
+  const W = M.weeks[Math.min(M.weeks.length - 1, Math.max(0, wk))];
+  W.is_today = W.is_today || false;
+  $('#wTitle').textContent = W.is_today ? `今週（第${W.no}週 ${U.mdw(W.start)}〜${U.mdw(W.end)}）` : `第${W.no}週（${U.mdw(W.start)}〜${U.mdw(W.end)}）`;
+  $('#wPct').textContent = pctText(W.pct); $('#wPct').style.color = colorOf(W.color);
+  $('#wNums').innerHTML = `利用 <b>${U.yen(W.actual)}</b> ／ 目標 <b>${U.yen(W.target)}</b>${W.carry ? `（繰越 ${W.carry > 0 ? '+' : ''}${U.yen(W.carry)}）` : ''} ／ 残り <b class="${W.remain < 0 ? 'neg' : ''}">${U.yen(W.remain)}</b>`;
+  $('#wBar').innerHTML = barHtml(W.bar); $('#wTicks').innerHTML = ticksHtml();
+  $('#weekTable tbody').innerHTML = M.weeks.map(w => `<tr class="${w.no === W.no ? 'cur' : ''}">
+      <td>第${w.no}週 ${w.state === 'future' ? '<span class="tag plan">予定</span>' : ''}</td>
+      <td class="hide-sm">${U.mdw(w.start)}〜${U.mdw(w.end)}（${w.days}日）</td>
+      <td class="num">${U.yen(w.target)}${w.carry ? `<div class="sub">基本 ${U.yen(w.base)} ${w.carry > 0 ? '+' : ''}${U.yen(w.carry)}</div>` : ''}</td>
+      <td class="num">${w.state === 'future' ? '—' : U.yen(w.actual)}</td>
+      <td class="num ${w.remain < 0 && w.state !== 'future' ? 'neg' : ''}">${w.state === 'future' ? '—' : U.yen(w.remain)}</td>
+      <td>${w.state === 'future' ? '' : `<div class="row" style="gap:8px;flex-wrap:nowrap"><div class="bar mini" style="flex:1">${barHtml(w.bar, false)}</div><span style="min-width:44px;text-align:right;color:${colorOf(w.color)};font-weight:700">${pctText(w.pct)}</span></div>`}</td>
+    </tr>`).join('');
+}
+
+/* ── 明細の行（明細タブ・ルールタブ共通） ── */
+function groupRowsHtml(groups, editCat, categories) {
+  return groups.map(g =>
+    `<tr class="cat"><td>${U.esc(g.cat)}</td><td class="cnt">${g.n}件</td><td></td><td></td><td class="num">${U.yen(g.sum)}</td><td></td></tr>` +
+    g.items.map(t => `<tr class="item"><td>${U.slash(t.date)}</td><td>${tagCard(t.card)}</td><td>${U.esc(t.shop)}${t.pay_n > 1 ? ` <span class="tag plan">${t.pay_n}回払い</span>` : ''}</td>
+      <td class="kubun">${editCat ? `<select class="catsel" data-shop="${U.esc(t.shop)}" data-id="${t.id}" aria-label="${U.esc(t.shop)}の区分">${categories.concat(t.uncat ? ['未分類'] : []).map(c => `<option ${c === g.cat ? 'selected' : ''}>${U.esc(c)}</option>`).join('')}</select>${t.manual ? ` <span class="kind ui">手動</span> <button class="linkbtn" data-unmanual="${t.id}">解除</button>` : ''}`
+                                  : U.esc(g.cat) + (t.manual ? ' <span class="kind ui">手動</span>' : '')}</td>
+      <td class="num">${U.yen(t.amount)}</td>
+      <td><input class="memo" data-memo="${t.id}" value="${U.esc(t.memo)}" placeholder="メモ" aria-label="${U.esc(t.shop)}のメモ"></td></tr>`).join('')
+  ).join('') || '<tr><td colspan="6" class="sub">この月の明細はありません。◀ ▶ で月を切り替えてください。</td></tr>';
+}
+const listTotal = (ym, n, sum) => `${U.ymLabel(ym)}　${n}件・${U.yen(sum)}`;
+async function renderList() {
+  const d = await api('list', { ym: state.ym, card: state.listf });
+  $('#listTotal').innerHTML = `<span class="bigtotal">${d.n}件・${U.yen(d.sum)}</span>`;
+  $('#grpTable tbody').innerHTML = groupRowsHtml(d.groups, false);
+  document.querySelectorAll('#listFilter button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.f === state.listf)));
+}
+
+/* ── 週間分析・月間分析 ── */
+function blockHtml(b, label) {
+  const future = b.state === 'future';
+  return `<div class="panel wblock ${b.cat ? '' : 'total'}">
+    <div class="bh"><h2>${U.esc(b.title)}</h2>
+      ${b.cat ? `<label class="tgt">月間目標 <input type="number" min="0" step="1000" value="${b.input}" data-cat="${U.esc(b.cat)}"> 円 <button class="btn small" data-save="${U.esc(b.cat)}">保存</button></label>`
+              : `<span class="tgt">月間目標 ${U.yen(b.month_base ?? b.base)}（${b.cats.length}科目の合計）</span>`}</div>
+    <div class="barhead"><span class="pct" style="color:${future ? 'var(--sub)' : colorOf(b.color)}">${future ? '予定' : pctText(b.pct)}</span>
+      ${b.cmp ? `<span class="cmp">先月 <b>${b.cmp.prev === null ? '—' : U.yen(b.cmp.prev)}</b>　昨年 <b>${b.cmp.last_year === null ? '—' : U.yen(b.cmp.last_year)}</b></span>` : ''}
+      ${label === '月の目標'
+        ? `<span class="nums" title="利用回数は、その科目を使った日数です">利用回数 <b>${future ? '—' : b.days + '回'}</b>　利用額 <b>${future ? '—' : U.yen(b.actual)}</b> ／ 残額 <b>${U.yen(b.target)}</b>${b.carry ? `（前月繰越 ${b.carry > 0 ? '+' : ''}${U.yen(b.carry)}）` : ''}</span>`
+        : `<span class="nums">利用 <b>${future ? '—' : U.yen(b.actual)}</b> ／ ${label} <b>${U.yen(b.target)}</b>${b.carry ? `（繰越 ${b.carry > 0 ? '+' : ''}${U.yen(b.carry)}）` : ''}</span>`}
+      <span class="remain ${!future && b.remain < 0 ? 'neg' : ''}">残り<b>${future ? '—' : U.yen(b.remain)}</b></span></div>
+    <div class="mainbar"><div class="bar">${barHtml(future ? blankBar : b.bar)}</div><div class="ticks">${ticksHtml()}</div></div>
+  </div>`;
+}
+async function renderWeek() {
+  if (state.wkYm !== state.ym) { state.wk = null; state.wkYm = state.ym; }
+  const d = await api('week', { ym: state.ym, wk: state.wk });
+  state.wk = d.wk;
+  $('#wkChips').innerHTML = d.chips.map((w, i) => `<button data-wk="${i}" aria-pressed="${i === d.wk}">第${w.no}週${w.is_today ? '（今週）' : ''}<span class="sub">${U.mdw(w.start)}〜${U.mdw(w.end)}</span></button>`).join('');
+  fillWeekPanel(await api('month_summary', { ym: state.ym }), d.wk);
+  $('#weekBlocks').innerHTML = d.blocks.map(b => blockHtml(b, '週の目標')).join('') || '<p class="sub">設定の「分析に出す科目」で科目を選んでください。</p>';
+}
+async function renderMonthAn() {
+  const d = await api('month', { ym: state.ym }), i = d.info;
+  $('#maTitle').textContent = `${U.ymLabel(d.ym)}の目標`;
+  $('#maProgress').textContent = i.state === 'future' ? 'まだ始まっていない月です。' : (i.state === 'cur' ? `今日で${i.day}日目／${i.dim}日（理想ライン ${i.ideal}％）` : `締まった月です（${i.dim}日間）。`);
+  fillMonthPanel(await api('month_summary', { ym: state.ym }));
+  const c = await api('cat_chart', { ym: state.ym, card: state.chartf || 'all' }), top = Math.max(1, ...c.cats.map(x => x.sum));
+  $('#catTotal').textContent = `${U.ymLabel(c.ym)}　${c.n}件・${U.yen(c.sum)}`;
+  $('#catChart').innerHTML = c.cats.map(x => `<div class="catrow"><span>${U.esc(x.cat)}</span><span class="cbar"><i class="${x.cat === '未分類' ? 'un' : ''}" style="width:${(x.sum / top * 100).toFixed(1)}%"></i></span><span class="cv">${U.yen(x.sum)}<span>${x.n}件</span></span></div>`).join('')
+    || '<p class="sub" style="margin:0">この月の明細はありません。</p>';
+  document.querySelectorAll('#chartFilter button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.f === (state.chartf || 'all'))));
+  $('#monthBlocks').innerHTML = d.blocks.map(b => blockHtml(b, '月の目標')).join('') || '<p class="sub">設定の「分析に出す科目」で科目を選んでください。</p>';
+}
+
+/* ── カレンダー（支払額） ── */
+let calCells = {};
+async function renderCal() {
+  const d = await api('calendar', { ym: state.ym });
+  calCells = {};
+  $('#calTitle').textContent = `${U.ymLabel(d.ym)}の利用カレンダー`;
+  $('#calSum').innerHTML = `<div class="pill">月の利用合計<b>${U.yen(d.total)}</b></div><div class="pill">利用日<b>${d.n_days} 日</b></div>`;
+  $('#calTable tbody').innerHTML = d.weeks.map(w => '<tr>' + w.map(c => {
+    const has = c.in_month && c.total !== null;
+    if (has) calCells[c.date] = c;
+    const cls = [c.in_month ? '' : 'mn-off', c.wd === 5 ? 'sat' : (c.wd === 6 ? 'sun' : ''), c.today ? 'mn-today' : '', has ? 'mn-clk' : '', state.calDay === c.date && has ? 'mn-sel' : ''].filter(Boolean).join(' ');
+    const rec = has
+      ? `<div class="mn-rec"><div class="mn-pill lv-${c.level}" title="${Object.keys(c.by_card).map(k => CARDS[k] + ' ' + U.yen(c.by_card[k])).join(' ／ ')}">${U.yen(c.total)}</div><div class="mn-cards">${c.n}件</div></div>`
+      : (c.in_month ? '<div class="mn-rec"><div class="mn-pill blank"></div></div>' : '');
+    return `<td class="${cls}" ${has ? `data-day="${c.date}"` : ''}><div class="mn-date">${c.day}</div>${rec}</td>`; }).join('') + '</tr>').join('');
+  const fm = d.food_meal;
+  $('#calKpis').innerHTML = `<div class="mn-kpi" title="${U.slash(fm.from)}〜${U.slash(fm.to)} の食費 ${U.yen(fm.total)} ÷ ${fm.days}日 ÷ ${fm.meals}回"><div class="l">食費1回分（過去${fm.days}日）</div><div class="v">${U.yen(fm.value)}</div></div>`
+    + Object.keys(CARDS).map(c => `<div class="mn-kpi"><div class="l">${CARDS[c]}</div><div class="v">${U.yen(d.by_card[c] || 0)}</div></div>`).join('')
+    + `<div class="mn-kpi"><div class="l">1日あたり（利用日）</div><div class="v">${U.yen(d.avg)}</div></div>`
+    + `<div class="mn-kpi"><div class="l">一番使った日${d.max_day ? '（' + U.md(d.max_day.date) + '）' : ''}</div><div class="v">${d.max_day ? U.yen(d.max_day.total) : '—'}</div></div>`;
+  renderCalDay();
+}
+function renderCalDay() {
+  const el = $('#calDay'), c = calCells[state.calDay];
+  if (!c) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+  el.classList.remove('hidden');
+  el.innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:8px"><h2 style="margin:0">${U.slash(c.date)}（${U.wd[new Date(c.date + 'T00:00:00Z').getUTCDay()]}）の明細</h2><span class="bigtotal">${c.n}件・${U.yen(c.total)}</span></div>
+    <div class="scroll"><table><thead><tr><th>カード</th><th>店名</th><th>区分</th><th class="hide-sm">メモ</th><th class="num">金額</th></tr></thead><tbody>${c.items.map(t => `<tr><td>${tagCard(t.card)}</td><td>${U.esc(t.shop)}</td><td>${U.esc(t.cat)}</td><td class="hide-sm">${U.esc(t.memo || '')}</td><td class="num">${U.yen(t.amount)}</td></tr>`).join('')}</tbody></table></div>`;
+}
+
+/* ── 取込 ── */
+async function renderImport() {
+  const d = await api('imports', { ym: state.ym, card: state.txf, cat: null });
+  document.querySelectorAll('.pane').forEach(p => { const m = d.panes[p.dataset.card];
+    p.querySelector('.meta').innerHTML = m.last ? `前回の取込：<b>${m.last.at}</b>（${U.esc(m.last.file)}）<br>取込済みの利用日：<b>${m.n ? `${U.slash(m.first)}〜${U.slash(m.end)}` : 'なし'}</b>（${m.n}件）` : 'まだ取り込んでいません。'; });
+  $('#logTable tbody').innerHTML = d.log.map(l => `<tr><td>${l.at}</td><td>${tagCard(l.card)}</td><td>${U.esc(l.file)}</td><td class="num">${l.add}</td><td class="num">${l.removed ?? '—'}</td><td class="num">${l.dup}</td><td class="num">${l.err}</td></tr>`).join('')
+    || '<tr><td colspan="7" class="sub">まだ取り込んでいません。</td></tr>';
+  $('#dupTable tbody').innerHTML = d.dups.length ? d.dups.map(x => `<tr><td>${U.slash(x.date)}</td><td>${tagCard(x.card)}</td><td>${U.esc(x.shop)}</td><td class="num">${U.yen(x.amount)}</td><td class="hide-sm">${x.dup_at || ''}</td><td class="num"><button class="btn ghost small" data-restore="${x.id}">復元</button></td></tr>`).join('')
+    : '<tr><td colspan="6" class="sub">ファイル内の重複で外した明細はありません。</td></tr>';
+  $('#txCount').innerHTML = `${U.ymLabel(d.ym)}　${d.rows.length}件・合計 ${U.yen(d.rows.reduce((s, t) => s + t.amount, 0))}`;
+  $('#txTable tbody').innerHTML = d.rows.map(t => `<tr><td>${U.slash(t.date)}</td><td>${tagCard(t.card)}${t.restored ? ' <span class="tag rest">復元</span>' : ''}</td><td>${U.esc(t.shop)}${t.shop !== t.shop_raw ? `<div class="sub">${U.esc(t.shop_raw)}</div>` : ''}</td><td><span class="cattag ${t.uncat ? 'un' : ''}">${U.esc(t.cat)}</span></td><td class="hide-sm rulecell">${U.esc(t.rule)}</td><td class="hide-sm">${U.esc(t.user || '—')}</td><td class="num">${U.yen(t.amount)}</td></tr>`).join('');
+  document.querySelectorAll('#txFilter button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.f === state.txf)));
+}
+function paneMsg(card, kind, text) { const box = document.querySelector(`.pane[data-card="${card}"] .paneMsg`); box.innerHTML = text ? `<div class="msg ${kind}">${U.esc(text)}</div>` : ''; }
+function renderPlan(P) {
+  const el = $('#preview');
+  if (!P) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+  el.classList.remove('hidden');
+  const li = arr => arr.slice(0, 8).map(r => `<tr><td>${U.slash(r.date)}</td><td>${U.esc(r.shop)}</td><td class="num">${U.yen(r.amount)}</td></tr>`).join('') + (arr.length > 8 ? `<tr><td colspan="3" class="sub">ほか${arr.length - 8}件</td></tr>` : '');
+  el.innerHTML = `<h2>取込の確認：${tagCard(P.card)} ${U.esc(P.file)}</h2>
+    <p class="sub" style="margin:0 0 4px">置き換える期間：${U.slash(P.from)}〜${U.slash(P.to)}（${CARDS[P.card]}カード分）</p>
+    <div class="counts"><span><b>${P.add}</b>件 登録</span><span><b>${P.remove}</b>件 置き換えで外す</span><span><b>${P.dup.length}</b>件 ファイル内の重複</span><span><b>${P.errors.length}</b>件 エラー</span></div>
+    ${P.dropped && P.dropped.length ? `<div class="msg err" style="margin:6px 0 8px"><b>${P.clip ? 'コピー' : 'ファイル'}に無いので外れる明細：${P.dropped.length}件</b>（確定するとDBから消えます。${P.clip ? 'ページの一部だけをコピーした場合は「取り消す」を押し、Ctrl+A で全体をコピーし直してください' : '内容が正しいか確かめてください'}）</div><div class="scroll"><table><tbody>${li(P.dropped)}</tbody></table></div>` : ''}
+    <p class="sub" style="margin:0 0 4px">メモ・手動修正の引き継ぎ：${P.carried}件${P.lost.length ? `　<span class="neg">引き継げない ${P.lost.length}件（金額や店名が変わった明細）</span>` : ''}</p>
+    ${P.lost.length ? `<div class="scroll"><table><tbody>${li(P.lost)}</tbody></table></div>` : ''}
+    ${P.statement && P.statement.pay_ym && P.statement.total == null ? `<p class="sub" style="margin:6px 0 4px">${U.ymLabel(P.statement.pay_ym)}お支払い分の明細ページ</p>` : ''}
+    ${P.statement && P.statement.total != null ? `<p class="sub" style="margin:6px 0 4px">明細書：お支払い日 ${P.statement.pay_date ? U.slash(P.statement.pay_date) : '—'}　今回ご請求金額 ${P.statement.total != null ? U.yen(P.statement.total) : '—'}（このファイルの明細の合計 ${U.yen(P.sum)}${P.statement.total != null && P.statement.total !== P.sum ? '。差額はファイルに明細の無い請求です' : ''}）</p>` : ''}
+    ${P.adjusted && P.adjusted.length ? `<p class="sub" style="margin:6px 0 4px"><span class="neg">金額調整あり ${P.adjusted.length}件</span>（返金などで請求額が変わっている明細です。返金の明細はCSVで取り込むと正確に入ります）：${P.adjusted.map(a => `${U.md(a.date)} ${U.esc(a.shop)} ${U.yen(a.amount)}`).join('、')}</p>` : ''}
+    ${P.clip && P.installments ? `<p class="sub" style="margin:6px 0 4px">コピペの分割払いは手数料を含まない「ご利用金額」で取り込みます。CSVで取り込み済みの分割払いはそのまま残します。</p>` : ''}
+    ${P.installments ? `<p class="sub" style="margin:6px 0 4px">分割払い：${P.installments}件（購入日の明細として取り込み、毎月の支払分は支払月に振り分けます）</p>` : ''}
+    ${P.cancel && P.cancel.length ? `<p class="sub" style="margin:10px 0 4px">キャンセル（返金）：マイナスの明細として取り込みます</p><div class="scroll"><table><tbody>${li(P.cancel)}</tbody></table></div>` : ''}
+    ${P.dup.length ? `<p class="sub" style="margin:10px 0 4px">ファイル内の重複で1件にまとめる明細</p><div class="scroll"><table><tbody>${li(P.dup)}</tbody></table></div>` : ''}
+    ${P.errors.length ? `<p class="sub" style="margin:10px 0 4px">エラー（この行は取り込みません）</p><div class="scroll"><table><tbody>${P.errors.map(e => `<tr><td>${e.line}行目</td><td>${U.esc(e.reason)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+    <div class="row" style="margin-top:12px"><button class="btn" id="pvOk">取込を確定</button><button class="btn ghost" id="pvNo">取り消す</button></div>`;
+  $('#pvOk').onclick = async () => { const r = await api('commit_import'); renderPlan(null); await render();
+    if (r.ok) paneMsg(r.card, 'ok', `取り込みました。登録${r.add}件（置き換えで外した明細 ${r.remove}件）。`); };
+  $('#pvNo').onclick = async () => { await api('cancel_import'); renderPlan(null); };
+}
+async function takeFile(card, f) {
+  if (!f) return;
+  paneMsg('rakuten', '', ''); paneMsg('aeon', '', '');
+  const b = new Uint8Array(await f.arrayBuffer()); let s = '';
+  for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+  const P = await api('plan_import', { card, name: f.name, b64: btoa(s) });
+  if (!P.ok) { renderPlan(null); paneMsg(card, 'err', P.message); return; }
+  renderPlan(P); $('#preview').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+/* ── ルール ── */
+async function renderRules() {
+  const d = await api('rules', { ym: state.ym, card: state.listf });
+  $('#ruleCount').textContent = `${d.rules.length}本（画面で追加 ${d.n_ui}本）`;
+  $('#ruleTable tbody').innerHTML = d.rules.map((r, i) => `<tr class="${state.lastRule === r.id ? 'new' : ''}"><td class="num">${i + 1}</td><td>${r.id}</td><td>部分一致「${U.esc(r.match)}」</td><td>${U.esc(r.cat)}</td>
+      <td><span class="kind ${r.kind === '画面で追加' ? 'ui' : (r.kind === '追加' ? 'add' : 'init')}">${r.kind}</span>${r.kind === '画面で追加' && r.when ? `<div class="sub">${r.when.slice(5).replace('-', '/')}</div>` : ''}</td>
+      <td class="num">${r.n}</td><td class="num">${U.yen(r.sum)}</td></tr>`).join('');
+  $('#ruleListTotal').textContent = listTotal(d.ym, d.n, d.sum);
+  $('#ruleGrp tbody').innerHTML = groupRowsHtml(d.groups, true, d.categories);
+  document.querySelectorAll('#ruleFilter button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.f === state.listf)));
+}
+
+/* ── 設定 ── */
+function setMsg(text, kind) { $('#setMsg').innerHTML = text ? `<div class="msg ${kind || 'ok'}">${U.esc(text)}</div>` : ''; clearTimeout(setMsg.t); if (text) setMsg.t = setTimeout(() => setMsg(''), 2500); }
+async function renderSettings() {
+  const d = await api('settings', { ym: state.ym }), s = d.s, mt = d.month_targets;
+  $('#setTargetsYm').textContent = `${U.ymLabel(d.ym)}の目標`;
+  const row = (key, label, def, cur) => `<tr><td>${U.esc(label)}</td><td class="num"><input type="number" min="0" step="1000" data-def="${U.esc(key)}" value="${def ?? ''}" placeholder="なし"></td><td class="num"><input type="number" min="0" step="1000" data-cur="${U.esc(key)}" value="${cur ?? ''}" placeholder="初期値"></td></tr>`;
+  $('#setTargets tbody').innerHTML = row('__all', '全体', s.default_target, mt.__all) + s.categories.map(c => row(c, c, s.cat_default[c], mt[c])).join('');
+  $('#setTargetsNote').innerHTML = d.check.over ? `<span class="neg">科目別の初期値の合計 ${U.yen(d.check.sum)} が、全体の初期値 ${U.yen(s.default_target)} を超えています（保存はできます）。</span>` : `科目別の初期値の合計 ${U.yen(d.check.sum)}`;
+  $('#setCarryMonth').checked = s.carry_month; $('#setCarryWeek').checked = s.carry_week;
+  $('#setCarryStart').innerHTML = d.months.map(m => `<option value="${m}" ${m === s.carry_start ? 'selected' : ''}>${U.ymLabel(m)}</option>`).join('');
+  $('#setImp').value = s.important; $('#setTop').value = s.top;
+  document.querySelectorAll('input[name=setWeek]').forEach(r => r.checked = Number(r.value) === s.week_start);
+  document.querySelectorAll('input[name=setTheme]').forEach(r => r.checked = r.value === (s.theme === 'dark' ? 'dark' : 'light'));
+  const ac = d.analysis;
+  $('#setAnalysis').innerHTML = ac.concat(d.rest).map(c => { const on = ac.includes(c), i = ac.indexOf(c);
+    return `<div class="line"><label class="opt nm" style="margin:0"><input type="checkbox" data-ac="${U.esc(c)}" ${on ? 'checked' : ''}> ${U.esc(c)}</label>
+      ${on ? `<button class="mv" data-acmv="${i}" data-d="-1" ${i === 0 ? 'disabled' : ''} aria-label="${U.esc(c)}を上へ">▲</button><button class="mv" data-acmv="${i}" data-d="1" ${i === ac.length - 1 ? 'disabled' : ''} aria-label="${U.esc(c)}を下へ">▼</button>` : ''}</div>`; }).join('');
+  $('#setCats').innerHTML = s.categories.map((c, i) => `<div class="line"><input type="text" class="nm" data-cat-old="${U.esc(c)}" value="${U.esc(c)}" aria-label="${U.esc(c)}の名前">
+      <button class="mv" data-catmv="${i}" data-d="-1" ${i === 0 ? 'disabled' : ''} aria-label="${U.esc(c)}を上へ">▲</button><button class="mv" data-catmv="${i}" data-d="1" ${i === s.categories.length - 1 ? 'disabled' : ''} aria-label="${U.esc(c)}を下へ">▼</button></div>`).join('');
+}
+async function setting(action, payload) {
+  const r = await api('update_settings', { ym: state.ym, action, payload });
+  if (r.ok) { if (['week_start', 'analysis_toggle'].includes(action)) state.wk = null; await render(); }
+  setMsg(r.message, r.ok ? 'ok' : 'err');
+  return r;
+}
+
+/* ── 描き分け ── */
+const TABS = { dash: renderDash, list: renderList, week: renderWeek, month: renderMonthAn, cal: renderCal, imp: renderImport, rules: renderRules, settings: renderSettings };
+async function render(step) {
+  try {
+    await renderNav(step);
+    document.querySelectorAll('#tabs button[data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === state.tab)));
+    Object.keys(TABS).forEach(k => $('#tab-' + k).classList.toggle('hidden', state.tab !== k));
+    await TABS[state.tab]();
+    showError('');
+  } catch (e) { console.error('[render] ' + (e && e.stack || e)); showError('画面の表示でエラー：' + (e && e.message || e)); }
+}
+window.addEventListener('error', e => { console.error('[js] ' + e.message + ' @' + e.lineno); showError('画面のエラー：' + e.message); });
+window.addEventListener('unhandledrejection', e => { console.error('[js] ' + (e.reason && e.reason.stack || e.reason)); });
+
+/* ── 操作 ── */
+function wire() {
+  document.querySelectorAll('#tabs button[data-tab]').forEach(b => b.onclick = () => { state.tab = b.dataset.tab; render(); });
+  $('#mPrev').onclick = () => render(-1);
+  $('#mNext').onclick = () => render(1);
+  $('#mNow').onclick = async () => { const n = await api('now'); state.ym = n.ym; render(); };
+  $('#targetSave').onclick = () => setting('month_target', { value: $('#targetIn').value });
+  $('#targetIn').onkeydown = e => { if (e.key === 'Enter') $('#targetSave').click(); };
+  ['#weekBlocks', '#monthBlocks'].forEach(sel => {
+    $(sel).onclick = e => { const c = e.target.dataset.save; if (!c) return;
+      setting('cat_target', { cat: c, value: document.querySelector(`${sel} input[data-cat="${c}"]`).value }); };
+    $(sel).onkeydown = e => { if (e.key === 'Enter' && e.target.dataset.cat) e.target.parentElement.querySelector('button').click(); };
+  });
+  $('#calTable').onclick = e => { const td = e.target.closest('td[data-day]'); if (!td) return;
+    state.calDay = state.calDay === td.dataset.day ? null : td.dataset.day;
+    document.querySelectorAll('#calTable td.mn-sel').forEach(x => x.classList.remove('mn-sel'));
+    if (state.calDay) td.classList.add('mn-sel');
+    renderCalDay(); if (state.calDay) $('#calDay').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); };
+  $('#wkChips').onclick = e => { const b = e.target.closest('button[data-wk]'); if (b) { state.wk = Number(b.dataset.wk); render(); } };
+  document.querySelectorAll('.pane').forEach(p => {
+    const card = p.dataset.card, drop = p.querySelector('.drop'), inp = p.querySelector('input[type=file]');
+    inp.onchange = () => { takeFile(card, inp.files[0]); inp.value = ''; };
+    drop.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); inp.click(); } };
+    ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('on'); }));
+    ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('on'); }));
+    drop.addEventListener('drop', e => takeFile(card, e.dataTransfer.files[0]));
+  });
+  document.querySelectorAll('.clipbtn').forEach(b => b.onclick = async () => {
+    const card = b.dataset.clip; paneMsg('rakuten', '', ''); paneMsg('aeon', '', '');
+    const P = await api('plan_clipboard', { card });
+    if (!P.ok) { renderPlan(null); paneMsg(card, 'err', P.message); return; }
+    renderPlan(P); $('#preview').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  });
+  $('#dupTable').onclick = async e => { const id = e.target.dataset.restore; if (id) { await api('restore_dup', { id }); render(); } };
+  $('#txFilter').onclick = e => { const f = e.target.dataset.f; if (f) { state.txf = f; render(); } };
+  $('#chartFilter').onclick = e => { const f = e.target.dataset.f; if (f) { state.chartf = f; render(); } };
+  $('#listFilter').onclick = e => { const f = e.target.dataset.f; if (f) { state.listf = f; render(); } };
+  $('#ruleFilter').onclick = e => { const f = e.target.dataset.f; if (f) { state.listf = f; render(); } };
+  /* メモ：打ち終えて0.4秒後に1件だけ保存 */
+  const timers = {};
+  ['#grpTable', '#ruleGrp'].forEach(sel => $(sel).addEventListener('input', e => {
+    const id = e.target.dataset.memo; if (!id) return;
+    clearTimeout(timers[id]); const v = e.target.value;
+    timers[id] = setTimeout(() => api('save_memo', { id, memo: v }), 400);
+  }));
+  $('#ruleGrp').addEventListener('change', async e => {
+    const shop = e.target.dataset.shop; if (!shop) return;
+    const mode = document.querySelector('input[name=fixMode]:checked').value;
+    const r = await api('change_category', { id: e.target.dataset.id, shop, cat: e.target.value, mode });
+    state.lastRule = r.rule_id || null; await render();
+    $('#ruleMsg').innerHTML = `<div class="msg ok">${U.esc(r.message)}</div>`;
+    if (r.mode === 'rule') $('#ruleTable').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  });
+  $('#ruleGrp').addEventListener('click', async e => { const id = e.target.dataset.unmanual; if (!id) return;
+    await api('clear_manual', { id }); await render(); $('#ruleMsg').innerHTML = '<div class="msg ok">手動修正を解除し、ルールの区分に戻しました。</div>'; });
+  /* 設定 */
+  $('#setTargetsSave').onclick = () => { const defaults = {}, month = {};
+    document.querySelectorAll('#setTargets input[data-def]').forEach(i => defaults[i.dataset.def] = i.value);
+    document.querySelectorAll('#setTargets input[data-cur]').forEach(i => month[i.dataset.cur] = i.value);
+    setting('targets', { defaults, month }); };
+  $('#setCarryMonth').onchange = e => setting('carry', { carry_month: e.target.checked });
+  $('#setCarryWeek').onchange = e => setting('carry', { carry_week: e.target.checked });
+  $('#setCarryStart').onchange = e => setting('carry', { carry_start: e.target.value });
+  $('#setImpSave').onclick = () => setting('important', { important: $('#setImp').value, top: $('#setTop').value });
+  document.querySelectorAll('input[name=setWeek]').forEach(r => r.onchange = () => setting('week_start', { value: Number(r.value) }));
+  document.querySelectorAll('input[name=setTheme]').forEach(r => r.onchange = () => setting('theme', { value: r.value }));
+  $('#setAnalysis').onclick = e => {
+    if (e.target.dataset.ac !== undefined) setting('analysis_toggle', { cat: e.target.dataset.ac, on: e.target.checked });
+    else if (e.target.dataset.acmv !== undefined) setting('analysis_move', { index: Number(e.target.dataset.acmv), dir: Number(e.target.dataset.d) });
+  };
+  $('#setCats').onclick = e => { if (e.target.dataset.catmv !== undefined) setting('category_move', { index: Number(e.target.dataset.catmv), dir: Number(e.target.dataset.d) }); };
+  $('#setCats').addEventListener('change', e => { const old = e.target.dataset.catOld; if (old) setting('category_rename', { old, new: e.target.value }).then(r => { if (!r.ok) e.target.value = old; }); });
+  $('#setCatAdd').onclick = () => setting('category_add', { name: $('#setCatNew').value }).then(r => { if (r.ok) $('#setCatNew').value = ''; });
+  $('#setExport').onclick = async () => { $('#setExportBox').value = await api('export'); setMsg('書き出しました。コピーして保管してください。'); };
+  $('#setCopy').onclick = async () => { const b = $('#setExportBox'); if (!b.value) b.value = await api('export');
+    b.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) {} setMsg(ok ? 'コピーしました。' : '選択した内容を手動でコピーしてください（Ctrl+C）。'); };
+  $('#setImport').onclick = async () => { const text = $('#setImportBox').value.trim(); if (!text) return setMsg('バックアップの内容を貼り付けてください。', 'err');
+    if (!confirm('いまのデータを、貼り付けた内容で置き換えますか？')) return;
+    try { const r = await api('import_backup', { text }); $('#setImportBox').value = ''; await render(); setMsg(`読み込みました（明細${r.n}件）。`); } catch (e) { setMsg('読み込めませんでした：' + e, 'err'); } };
+  $('#setReset').onclick = async () => { if (!confirm('取込データ・目標・追加ルール・メモ・設定をすべて消しますか？\n先に「書き出す」でバックアップを取っておくと安心です。')) return;
+    if (!confirm('本当に消しますか？この操作は元に戻せません。')) return;
+    await api('clear_all'); state.ym = null; await render(); setMsg('すべてのデータを消しました。'); };
+  /* 30秒ごとの自動更新（入力中は止める・表示だけのタブのみ） */
+  setInterval(() => { const a = document.activeElement;
+    if (['dash', 'week', 'month', 'cal'].includes(state.tab) && !(a && a.matches('input,select,textarea'))) render(); }, 30000);
+}
+
+function start() { wire(); render(); }
+if (window.qt && window.qt.webChannelTransport) {
+  new QWebChannel(qt.webChannelTransport, ch => { bridge = ch.objects.bridge; start(); });
+} else { start(); }
+</script>
+</body>
+</html>

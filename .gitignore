@@ -1,0 +1,27 @@
+# =============================================
+# .gitignore（Card Management）
+# 更新日: 2026-11-03
+# 変更履歴:
+#   2026-11-03 v0.3 印刷タブで作ったPDF（print/。明細が入る）と、古い版を置くフォルダ（arichive/）を追加。
+#   2026-10-15 v0.2 config.env（パスワード・APIキー）と、個人の明細が入ったテスト用のPDF・テキスト・画像を追加。
+#   2026-10-10 v0.1 新規作成
+# =============================================
+
+# パスワード・APIキー
+config.env
+card_db_config.py
+card_api_config.py
+
+# カード明細は個人情報のため GitHub に上げない
+import/
+backup/
+print/
+arichive/
+tests/*.csv
+tests/*.pdf
+tests/*.txt
+tests/*.png
+
+# Python が自動で作るもの
+__pycache__/
+*.pyc
