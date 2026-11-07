@@ -2,7 +2,7 @@
 """
 Card Management.py
 ======================================
-更新日: 2026-10-31
+更新日: 2026-11-04
 楽天カード・イオンカード 使用管理ツール
 起動: python "Card Management.py"   （ファイル名に空白があるため引用符で囲む）
 
@@ -12,6 +12,11 @@ Card Management.py
 データ: PostgreSQL のDB「card_management」（接続設定は card_db_config.py）
 
 ■ 変更履歴
+○ 2026-11-04 v1.3 起動したときの横幅を 1200 に。
+○ 2026-11-04 v1.2 起動したときの横幅を 1100 → 1140 に（左右の灰色の余白を、今の2倍くらいに）。
+○ 2026-11-03 v1.1 起動したときの窓の大きさ：横幅 1100・高さ 900（Windows の表示の拡大を入れる前の大きさ）を基本にし、画面が小さいときは
+  画面の80％（高さは90％）まで。config.env の WINDOW_WIDTH・WINDOW_HEIGHT で数値で固定できる。画面の中央に出す。
+○ 2026-11-01 v1.0 起動したときの窓の横幅を10％短くした（1280 → 1152px。高さはそのまま）。
 ○ 2026-10-31 v0.9 PDF の余白を Qt の側で付ける（上下11mm・左右12mm）。ページ側の @page の余白が使われず、紙の端まで広がっていたため。
 ○ 2026-10-31 v0.8 印刷タブの「PDF作成」のため、HTML を A4縦の PDF にする make_pdf() を追加（Qt の printToPdf。できたら開く）。
 ○ 2026-10-15 v0.7 スキャンの画像の切り方を変更。中央の幅1500pxだけを切り出すと、横に広い画面やブラウザが中央に
@@ -68,11 +73,38 @@ class Page(QWebEnginePage):
         print("[画面] %s (行 %s)" % (message, line))
 
 
+DEFAULT_WIN_W, DEFAULT_WIN_H = 1200, 900     # 起動したときの大きさ（明細の表は幅1080。左右に灰色の余白が出る）
+
+
+def window_size():
+    """起動したときの窓の大きさ。config.env に WINDOW_WIDTH・WINDOW_HEIGHT があればそれ。無ければ 1100×900 を、画面の80％・90％までに抑える。"""
+    try:
+        from card_db_config import read_config_env
+        e = read_config_env()
+    except Exception:
+        e = {}
+    scr = QGuiApplication.primaryScreen().availableGeometry()
+    try:
+        w = int(e.get("WINDOW_WIDTH") or 0) or min(DEFAULT_WIN_W, int(scr.width() * 0.8))
+        h = int(e.get("WINDOW_HEIGHT") or 0) or min(DEFAULT_WIN_H, int(scr.height() * 0.9))
+    except ValueError:
+        w, h = min(DEFAULT_WIN_W, int(scr.width() * 0.8)), min(DEFAULT_WIN_H, int(scr.height() * 0.9))
+    return max(600, min(w, scr.width())), max(400, min(h, scr.height()))
+
+
 class MainWindow(QMainWindow):
+    def _center(self):
+        """窓を画面の中央に出す。"""
+        scr = QGuiApplication.primaryScreen().availableGeometry()
+        g = self.frameGeometry()
+        g.moveCenter(scr.center())
+        self.move(g.topLeft())
+
     def __init__(self, app):
         super().__init__()
         self.setWindowTitle(APP_TITLE)
-        self.resize(1280, 900)
+        self.resize(*window_size())            # 起動したときの大きさ（config.env の WINDOW_WIDTH・WINDOW_HEIGHT で固定できる）
+        self._center()
         self.view = QWebEngineView()
         self.view.setPage(Page(self.view))
         self.bridge = Bridge(app)

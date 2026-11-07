@@ -1,10 +1,11 @@
 # -*- coding: utf-8 -*-
 # =============================================
 # tests/test_card_logic.py
-# 更新日: 2026-11-03
+# 更新日: 2026-11-04
 # 変更履歴:
 #   2026-10-10 v0.1 新規作成。仕様書 v0.3「12. テストの基準値」を R1.csv・ion.csv で確かめる。
 #   2026-10-17 v3.9 店名の検索で横棒の文字の違いを同じに扱うことと、期間での絞り込みを追加。
+#   2026-11-04 v6.6 締めのあとのご利用を前の支払月に入れない（rule_pay_ym・fp_fix_v1）を追加。
 #   2026-11-03 v6.5 理想ラインの4日遅れ（lag_day・per_day_left）、NEW（is_new）、取り込み直しで最初の取込日時を引き継ぐことを追加。
 #   2026-11-01 v6.4 印刷のクレジットAI分析表（print_report.ai_html）を追加。
 #   2026-11-01 v6.3 取込タブのはじめの支払月（default_statement_ym：月が替わった直後に空の締め前の月を開かない）を追加。
@@ -1379,13 +1380,37 @@ class TestLagAndNew(unittest.TestCase):
         L.commit_import(d, L.plan_import(d, "rakuten", "copy", text, reader=csv_loader.read_enavi_web), at="2026-10-25 09:00")
         L.commit_import(d, L.plan_import(d, "rakuten", "copy", text, reader=csv_loader.read_enavi_web), at="2026-11-03 09:00")   # 同じページを取り込み直す
         self.assertTrue(all(t["imported_at"] == "2026-10-25 09:00" for t in d.txns if L.pay_count(t) <= 1))   # 最初の日時のまま
-        self.assertFalse(any(L.is_new(t, "2026-11-03") for t in d.txns if L.pay_count(t) <= 1))
+        self.assertEqual(d.settings["new_batches"], ["2026-10-25 09:00", "2026-11-03 09:00"])          # 今回と前回
         page2 = text.replace("2026/10/21\nファミリーマート", "2026/10/30\nセブン－イレブン\n家族\n1回払い\n¥ 500\n支払金額を変更する\n\n\n\n2026/10/21\nファミリーマート", 1)
         L.commit_import(d, L.plan_import(d, "rakuten", "copy", page2, reader=csv_loader.read_enavi_web), at="2026-11-03 09:30")
-        news = [t for t in d.txns if L.is_new(t, "2026-11-03")]
-        self.assertEqual([(t["date"], t["amount"]) for t in news], [("2026-10-30", 500)])       # 新しく入った1件だけ
-        self.assertTrue(L.is_new(news[0], "2026-11-04"))                                         # 昨日まで
-        self.assertFalse(L.is_new(news[0], "2026-11-05"))
+        news = [t for t in d.txns if L.is_new(d, t)]
+        self.assertEqual([(t["date"], t["amount"]) for t in news], [("2026-10-30", 500)])       # 前回（取り込み直しで増えなし）＋今回の1件
+        L.commit_import(d, L.plan_import(d, "aeon", "ion.csv", csv_loader.read_text(os.path.join(HERE, "ion.csv"))), at="2026-11-04 08:00")
+        self.assertEqual(len([t for t in d.txns if L.is_new(d, t) and t["card"] == "rakuten"]), 1)   # セブンは「前回」なのでまだ NEW
+        L.commit_import(d, L.plan_import(d, "aeon", "ion.csv", csv_loader.read_text(os.path.join(HERE, "ion.csv"))), at="2026-11-05 08:00")
+        self.assertEqual([t for t in d.txns if L.is_new(d, t) and t["card"] == "rakuten"], [])    # 2回前になったので消える
+
+    def test_old_rows_not_new(self):
+        d = L.CardData().ensure()
+        d.txns.append({"id": "x", "card": "rakuten", "date": "2026-10-02", "shop": "ダイエー", "amount": 100, "imported_at": "2026-11-02 10:00"})
+        self.assertFalse(L.is_new(d, d.txns[0]))                                                   # この版より前の取り込みは NEW にしない
+
+
+class TestPayMonthNotBeforeRule(unittest.TestCase):
+    def test_page_with_after_close_rows(self):
+        d = L.CardData().ensure()
+        page = "2026年11月27日お支払い分\n\n2026/11/02\nJCB国内利用　JCB ブ-ランジエリ-・フリアント\n家族\n1回払い\n¥ 757\n支払金額を変更する\n\n\n\n2026/10/23\nJCB国内利用　JCB ブ-ランジエリ-・フリアント\n家族\n1回払い\n¥ 380\n支払金額を変更する\n"
+        L.commit_import(d, L.plan_import(d, "rakuten", "copy", page, reader=csv_loader.read_enavi_web))
+        fp = {t["date"]: L.first_pay_ym(t) for t in d.txns}
+        self.assertEqual((fp["2026-10-23"], fp["2026-11-02"]), ("2026-11", "2026-12"))      # 11月のご利用は12月払い
+
+    def test_fix_existing(self):
+        d = L.CardData().ensure()
+        d.txns.append({"id": "a", "card": "rakuten", "date": "2026-11-01", "shop": "x", "amount": 1310, "pay": "1回払い", "first_pay": "2026-11"})
+        d.txns.append({"id": "b", "card": "rakuten", "date": "2026-09-30", "shop": "y", "amount": 2737, "pay": "1回払い", "first_pay": "2026-11"})   # 遅れて入る分はそのまま
+        d.settings["added_categories"].remove("fp_fix_v1")
+        d.ensure()
+        self.assertEqual([t["first_pay"] for t in d.txns], ["2026-12", "2026-11"])
 
 
 class TestPrintAi(unittest.TestCase):

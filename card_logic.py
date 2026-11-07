@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 # =============================================
 # card_logic.py
-# 更新日: 2026-11-03
+# 更新日: 2026-11-04
 # 変更履歴:
 #   2026-10-10 v0.1 新規作成。プレビュー v1.0（card_monitor_preview.html）の JS の Logic を Python へ移植。
 #                   店名の正規化、仕分け（手動修正 > 画面で追加したルール > 追加ルール > 初期ルール）、
@@ -29,6 +29,13 @@
 #   2026-10-11 v1.0 クリップボード（e-NAVIの明細ページのコピー）からの取込に対応（plan_import に reader を渡せるようにした）。
 #                   分割払いは「同じ利用日・店名・回数」を同じ購入とみなす。ページのコピーの分割払い（支払総額が無い）は、
 #                   すでにある分割払い（CSVで取り込んだもの）を上書きしない。
+#   2026-11-04 v7.1 分割払いの月々の支払額は、その請求のご利用月（支払月の1か月前）に数える。11月27日払いの分は10月のご利用として
+#                   数える（1回払いを利用日で数えるのと合わせる）。月々の行の date はご利用月の日付、支払日は pay_date・pay_ym に持つ。
+#   2026-11-04 v7.0 1回払いの支払月は、決まり（楽天：ご利用月の翌月、イオン：10日締め）より前にはしない。締めのあとのご利用が
+#                   前の支払月のページに一時的に載っていても、その支払月には入れない（11/1のご利用が11月27日払いに入っていた）。
+#                   すでにそうなっている明細も、起動したときに1回だけ直す（fp_fix_v1）。
+#   2026-11-03 v6.9 NEW は「今回と前回の取り込み（確定）で新しく増えた明細」に変更。取り込みを確定するたびに、その回の日時を
+#                   new_batches に残し（直近2回）、明細の imported_at がそのどちらかなら NEW。これより前の明細は NEW にしない。
 #   2026-11-03 v6.8 データは4日ほど遅れて入るので、理想ラインと「あと○円/日」を DATA_LAG_DAYS（4日）遅らせて数える（lag_day）。
 #                   取り込み直しで同じ明細を置き換えたときは、最初に取り込んだ日時（imported_at）を引き継ぐ。
 #                   取り込んだ日が今日か昨日の明細を「NEW」とする is_new()。
@@ -260,6 +267,7 @@ def default_settings():
         "scan_fixes": {"dovo": "povo"},
         "search_tags": ["ヤマダストア-ニシノミヤテン"],
         "flags": [],                             # 明細タブの「注目」を付けた明細のid
+        "new_batches": [],                       # NEW：直近2回の取り込み（確定）の日時
         "food_shops": list(FOOD_SHOPS),          # カレンダーの「食品購入額」で数えるスーパー   # 明細タブの「店名で検索」のタグ（押すとすぐ検索）          # スキャン（画像の読み取り）でよくある読み違い → 正しい表記
         "budget_groups": [],                     # 共同枠（いくつかの区分で1つの予算を一緒に使う）
         "billing_history": {},                   # カード会社の請求額の履歴（カード → {'YYYY-MM'(支払月): 金額}）
@@ -335,6 +343,11 @@ class CardData:
         if "budget_v3" not in done:                                 # 2026-10-17 の予算表・改訂版（1回だけ）
             apply_budget_v2(self)
             done.extend(x for x in ("budget_v2", "budget_v3") if x not in done)
+        if "fp_fix_v1" not in done:                                 # 決まりより前の支払月に入っていた1回払いを直す（1回だけ）
+            for x in self.txns:
+                if pay_count(x) <= 1 and x.get("first_pay") and x["first_pay"] < rule_pay_ym(x):
+                    x["first_pay"] = rule_pay_ym(x)
+            done.append("fp_fix_v1")
         if "aeon_fp_v1" not in done:                                # イオンのページのコピー・スキャンの支払月の記録を外す（1回だけ）
             for x in self.txns:
                 if x["card"] == "aeon" and x.get("first_pay") and str(x.get("file", "")).startswith(("クリップボード", "スキャン", "copy")) \
@@ -707,6 +720,9 @@ def plan_import(data, card, file_name, text, reader=None):
         for r in add:
             if pay_count(r) <= 1 and not r.get("first_pay"):
                 r["first_pay"] = pym0
+    for r in add:                                                    # ただし、決まりより前の支払月にはしない（締めのあとのご利用）
+        if pay_count(r) <= 1 and r.get("first_pay") and r["first_pay"] < rule_pay_ym(r):
+            r["first_pay"] = rule_pay_ym(r)
     dropped = [x for x in remove if x["id"] not in kept]           # ファイルに同じ明細が無く、確定すると消えるもの
     lost = [x for x in remove if x["id"] not in kept and (x["id"] in data.memos or x["id"] in data.manual)]
     carried = sum(1 for r in add if r.get("from") and (r["from"] in data.memos or r["from"] in data.manual))
@@ -744,6 +760,8 @@ def commit_import(data, plan, at=None):
             if src in data.manual:
                 data.manual[nid] = data.manual[src]
         first_at = old.get(src, {}).get("imported_at") if src else None   # 取り込み直しで置き換えた明細は、最初に取り込んだ日時のまま
+        if first_at == at:                                               # 同じ回の日時と重なったら、NEW にならないよう1秒ずらす
+            first_at = first_at + ":00" if len(first_at) == 16 else first_at + "*"
         data.txns.append(dict(rec, id=nid, imported_at=first_at or at))
     for i in ids:
         data.memos.pop(i, None)
@@ -757,6 +775,8 @@ def commit_import(data, plan, at=None):
         ym = st["pay_date"][:7]
         if data.settings.get("billing_src", {}).get(plan["card"], {}).get(ym) != "pdf":
             set_billing_history(data, plan["card"], [{"ym": ym, "amount": st["total"]}], src="csv")
+    nb = [x for x in data.settings.get("new_batches", []) if x != at] + [at]   # NEW：この回を記録（直近2回）
+    data.settings["new_batches"] = nb[-NEW_BATCHES:]
     data.log.insert(0, {"at": at, "card": plan["card"], "file": plan["file"], "add": len(plan["add"]),
                         "removed": len(plan["remove"]), "dup": len(plan["dup"]), "err": len(plan["errors"])})
 
@@ -786,6 +806,14 @@ def pay_count(t):
     return int(m.group(1)) if m else 1
 
 
+def rule_pay_ym(t):
+    """決まりどおりの1回目の支払月（楽天：ご利用月の翌月、イオン：10日締め・11日以降は翌々月）。"""
+    ym = next_ym(ym_of(t["date"]))
+    if t["card"] == "aeon" and int(t["date"][8:10]) > 10:
+        ym = next_ym(ym)
+    return ym
+
+
 def first_pay_ym(t):
     """楽天：利用月の翌月27日。イオン：10日締め・翌月2日払い（11日以降は翌々月）。
        明細に1回目の支払月が書かれている場合（e-NAVIの分割払い）はそれを使う。"""
@@ -798,7 +826,8 @@ def first_pay_ym(t):
 
 
 def ledger(data):
-    """集計用の明細（分割払いを支払月に按分したもの）。一覧の表示は元の data.txns を使う。"""
+    """集計用の明細（分割払いを月々に按分したもの）。月々の行は、その請求のご利用月（支払月の1か月前）の日付にする
+       （11月27日払いの分 → 2026-10-27）。支払日は pay_date、支払月は pay_ym に持つ。"""
     out = []
     for t in data.txns:
         n = pay_count(t)
@@ -809,7 +838,9 @@ def ledger(data):
         part = t["amount"] // n
         for k in range(1, n + 1):
             amt = t["amount"] - part * (n - 1) if k == 1 else part
-            out.append(dict(t, date="%s-%s" % (ym, day), amount=amt, split={"k": k, "n": n, "used": t["date"]}))
+            pd = pay_date(t["card"], ym)                         # 実際の支払日（土日はずらした日）
+            out.append(dict(t, date="%s-%s" % (prev_ym(ym), day), amount=amt, pay_ym=ym, pay_date=pd,
+                            split={"k": k, "n": n, "used": t["date"], "pay": pd}))
             ym = next_ym(ym)
     return out
 
@@ -2133,7 +2164,7 @@ def statement_rows(data, card, pay_ym):
     byid = {t["id"]: t for t in data.txns}
     inst = []
     for p in ledger(data):
-        if p["card"] == card and p.get("split") and p["date"][:7] == pay_ym:
+        if p["card"] == card and p.get("split") and p["pay_ym"] == pay_ym:
             o = byid.get(p["id"], p)
             inst.append({"txn": o, "part": p["amount"], "k": p["split"]["k"], "n": p["split"]["n"], "used": p["split"]["used"]})
     inst.sort(key=lambda x: x["used"], reverse=True)
@@ -2145,7 +2176,7 @@ def statement_rows(data, card, pay_ym):
 def statement_months(data, card, today):
     """一覧で選べる支払月（取り込んだ明細のある月と、今いちばん新しい支払月）。新しい順。"""
     yms = {first_pay_ym(t) for t in data.txns if t["card"] == card and pay_count(t) <= 1}
-    yms |= {p["date"][:7] for p in ledger(data) if p["card"] == card and p.get("split")}
+    yms |= {p["pay_ym"] for p in ledger(data) if p["card"] == card and p.get("split")}
     yms.add(open_pay_ym(card, today))
     return sorted(yms, reverse=True)
 
@@ -2369,7 +2400,9 @@ def lag_day(ym, today, lag=DATA_LAG_DAYS):
     return max(0, int(today[8:10]) - lag)
 
 
-def is_new(t, today):
-    """取り込んだ日が今日か昨日の明細（利用日ではない）。"""
-    at = str(t.get("imported_at") or "")[:10]
-    return bool(at) and at >= (to_date(today) - timedelta(days=1)).isoformat()
+NEW_BATCHES = 2                                     # NEW を出す取り込みの回数（今回と前回）
+
+
+def is_new(data, t):
+    """今回か前回の取り込み（確定）で新しく増えた明細（利用日ではない）。取り込み直しで置き換えた明細は、最初の日時のままなので入らない。"""
+    return bool(t.get("imported_at")) and t["imported_at"] in data.settings.get("new_batches", [])

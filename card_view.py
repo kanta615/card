@@ -1,12 +1,16 @@
 # -*- coding: utf-8 -*-
 # =============================================
 # card_view.py
-# 更新日: 2026-11-03
+# 更新日: 2026-11-06
 # 変更履歴:
 #   2026-10-11 v0.1 新規作成。画面（card_ui.html）からの依頼を受け、card_logic の結果を
 #                   表示用のデータ（JSON）に並べ替えて返す窓口。判定・計算は持たない。
 #   2026-10-20 v3.7 月ナビ・年のナビの右に出す「本日・残り日数」（today_info）。
 #   2026-10-23 v5.0 照合の結果から直す：明細を外す do_delete_txn()（店名を直すのは do_edit_txn を使う）。
+#   2026-11-06 v6.0 バックアップの大きさは、1MB未満なら KB で出す（「0.0MB」と出ていたため）。記録にバイト数が無いときは、
+#                   バックアップのファイルそのものの大きさを見る（無ければ「1MB未満」）。
+#   2026-11-03 v5.9 明細タブ・ルールタブに、今月の1回払いの件数（this_n_one）を返す（自動で先月に切り替えたあと、今月に戻すため）。
+#   2026-11-03 v5.8 NEW は今回・前回の取り込みで新しく増えた明細（is_new(data, t)）。
 #   2026-11-03 v5.7 理想ラインを4日遅れ（lag_day）で引き、今月の最初の4日は0％の位置に線を出す。明細・ルール・取込の一覧に NEW（is_new）。
 #   2026-11-01 v5.6 印刷タブ：月間分析表・AI分析表それぞれの PDF作成（do_print_month・do_print_ai）とプレビュー（do_preview_month・do_preview_ai）。
 #   2026-11-01 v5.5 ルールタブにも、その月の1回払いの件数（n_one）と今月（this_ym）を返す（今月が空なら先月を出すため）。
@@ -109,7 +113,7 @@ def _txn_row(data, t):
     return {"id": t["id"], "date": t["date"], "card": t["card"], "shop": t["shop"], "shop_raw": t.get("shop_raw", ""),
             "amount": t["amount"], "user": t.get("user", ""), "cat": k["cat"], "rule": rule_text, "split": t.get("split"),
             "flag": t["id"] in data.settings.get("flags", []),
-            "new": L.is_new(t, data_today(data)),
+            "new": L.is_new(data, t),
             "uncat": r is None, "manual": t["id"] in data.manual, "pay_n": L.pay_count(t),
             "restored": bool(t.get("restored")), "memo": data.memos.get(t["id"], "")}
 
@@ -131,8 +135,17 @@ def load_backup_notice():
             b = json.load(f)
         when = datetime.fromisoformat(str(b.get("timestamp", "")).strip()).strftime("%Y/%m/%d %H:%M")
         if b.get("success"):
-            size = b.get("size_mb")
-            res = {"text": "バックアップ更新 %s%s" % (when, "（%sMB）" % (int(size) if float(size) >= 10 else size) if size is not None else ""), "ok": True}
+            nb, size = b.get("size_bytes"), b.get("size_mb")
+            if nb is None and b.get("file") and os.path.exists(b["file"]):     # 前の版の記録：ファイルの大きさを見る
+                nb = os.path.getsize(b["file"])
+            if nb is not None:
+                st = ("%dKB" % max(1, round(nb / 1024))) if nb < 1024 * 1024 else (
+                    "%dMB" % round(nb / 1048576) if nb >= 10 * 1048576 else "%.1fMB" % (nb / 1048576))
+            elif size is not None:
+                st = "1MB未満" if float(size) < 0.1 else ("%dMB" % int(size) if float(size) >= 10 else "%sMB" % size)
+            else:
+                st = ""
+            res = {"text": "バックアップ更新 %s%s" % (when, "（%s）" % st if st else ""), "ok": True}
         else:
             res = {"text": "バックアップ失敗 %s %s" % (when, str(b.get("error", ""))[:60]), "ok": False}
     except Exception as e:
@@ -249,6 +262,7 @@ class CardApp:
         s = self.data.settings
         return {"ym": ym, "n": len(txns), "sum": sum(t["amount"] for t in txns), "groups": self._groups(txns),
                 "n_one": sum(1 for t in txns if not t.get("split")), "this_ym": L.ym_of(self.today()),
+                "this_n_one": sum(1 for t in L.month_ledger(self.data, L.ym_of(self.today()), card) if not t.get("split")),
                 "note": s.get("month_notes", {}).get(ym, ""), "comment": s.get("month_comments", {}).get(ym, ""),
                 "title_max": L.TITLE_MAX}
 
@@ -461,7 +475,7 @@ class CardApp:
         pay_ym = pay_ym if pay_ym in months else L.default_statement_ym(d, card, today)
         S = L.statement_rows(d, card, pay_ym)
         row = lambda t: {"id": t["id"], "date": t["date"], "shop_raw": t.get("shop_raw") or t["shop"], "user": t.get("user", ""),
-                         "pay": t.get("pay") or "1回払い", "amount": t["amount"], "cat": L.classify(d, t)["cat"], "new": L.is_new(t, today)}
+                         "pay": t.get("pay") or "1回払い", "amount": t["amount"], "cat": L.classify(d, t)["cat"], "new": L.is_new(d, t)}
         bill = d.settings.get("billing_history", {}).get(card, {}).get(pay_ym)
         return {"card": card, "pay_ym": pay_ym, "months": months, "pay_date": L.pay_date(card, pay_ym),
                 "closed": pay_ym < L.open_pay_ym(card, today),
@@ -814,7 +828,8 @@ class CardApp:
         txns = L.month_ledger(self.data, ym, card)             # 分割払いは、その月に支払う分の行（区分を変えられる）
         return {"ym": ym, "rules": stats, "n_ui": len(d.custom_rules), "categories": d.settings["categories"],
                 "n": len(txns), "sum": sum(t["amount"] for t in txns), "groups": self._groups(txns),
-                "n_one": sum(1 for t in txns if not t.get("split")), "this_ym": L.ym_of(self.today())}
+                "n_one": sum(1 for t in txns if not t.get("split")), "this_ym": L.ym_of(self.today()),
+                "this_n_one": sum(1 for t in L.month_ledger(self.data, L.ym_of(self.today()), card) if not t.get("split"))}
 
     def do_search(self, q, card="all", ym_from=None, ym_to=None):
         ym_from, ym_to = ym_from or ym_to, ym_to or ym_from

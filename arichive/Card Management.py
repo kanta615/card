@@ -2,7 +2,7 @@
 """
 Card Management.py
 ======================================
-更新日: 2026-10-15
+更新日: 2026-11-04
 楽天カード・イオンカード 使用管理ツール
 起動: python "Card Management.py"   （ファイル名に空白があるため引用符で囲む）
 
@@ -12,6 +12,16 @@ Card Management.py
 データ: PostgreSQL のDB「card_management」（接続設定は card_db_config.py）
 
 ■ 変更履歴
+○ 2026-11-04 v1.3 起動したときの横幅を 1200 に。
+○ 2026-11-04 v1.2 起動したときの横幅を 1100 → 1140 に（左右の灰色の余白を、今の2倍くらいに）。
+○ 2026-11-03 v1.1 起動したときの窓の大きさ：横幅 1100・高さ 900（Windows の表示の拡大を入れる前の大きさ）を基本にし、画面が小さいときは
+  画面の80％（高さは90％）まで。config.env の WINDOW_WIDTH・WINDOW_HEIGHT で数値で固定できる。画面の中央に出す。
+○ 2026-11-01 v1.0 起動したときの窓の横幅を10％短くした（1280 → 1152px。高さはそのまま）。
+○ 2026-10-31 v0.9 PDF の余白を Qt の側で付ける（上下11mm・左右12mm）。ページ側の @page の余白が使われず、紙の端まで広がっていたため。
+○ 2026-10-31 v0.8 印刷タブの「PDF作成」のため、HTML を A4縦の PDF にする make_pdf() を追加（Qt の printToPdf。できたら開く）。
+○ 2026-10-15 v0.7 スキャンの画像の切り方を変更。中央の幅1500pxだけを切り出すと、横に広い画面やブラウザが中央に
+  無いときに「利用者・支払方法・利用金額」の列が切れていたため、横は切らずに、左右の何も無い余白だけを自動で削る。
+○ 2026-10-15 v0.6 パスワード違いのとき、日本語のエラー（パスワード認証に失敗）でもすぐ知らせるようにした（60秒待たない）。
 ○ 2026-10-15 v0.5 自動起動（setup_autostart.bat）向けに、起動時に PostgreSQL の準備を最大60秒待つようにした。
   設定は config.env から読む（エラー表示の案内も config.env に変更）。
 ○ 2026-10-15 v0.4 取込タブの「スキャン」のため、画面を撮る capture_screens() を追加。アプリの窓を一瞬しまって
@@ -28,8 +38,8 @@ import os
 import sys
 import time
 
-from PyQt6.QtCore import QBuffer, QIODevice, QObject, Qt, QUrl, pyqtSlot
-from PyQt6.QtGui import QGuiApplication
+from PyQt6.QtCore import QBuffer, QIODevice, QMarginsF, QObject, Qt, QUrl, pyqtSlot
+from PyQt6.QtGui import QColor, QGuiApplication, QPageLayout, QPageSize
 from PyQt6.QtWebChannel import QWebChannel
 from PyQt6.QtWebEngineCore import QWebEnginePage
 from PyQt6.QtWebEngineWidgets import QWebEngineView
@@ -63,11 +73,38 @@ class Page(QWebEnginePage):
         print("[画面] %s (行 %s)" % (message, line))
 
 
+DEFAULT_WIN_W, DEFAULT_WIN_H = 1200, 900     # 起動したときの大きさ（明細の表は幅1080。左右に灰色の余白が出る）
+
+
+def window_size():
+    """起動したときの窓の大きさ。config.env に WINDOW_WIDTH・WINDOW_HEIGHT があればそれ。無ければ 1100×900 を、画面の80％・90％までに抑える。"""
+    try:
+        from card_db_config import read_config_env
+        e = read_config_env()
+    except Exception:
+        e = {}
+    scr = QGuiApplication.primaryScreen().availableGeometry()
+    try:
+        w = int(e.get("WINDOW_WIDTH") or 0) or min(DEFAULT_WIN_W, int(scr.width() * 0.8))
+        h = int(e.get("WINDOW_HEIGHT") or 0) or min(DEFAULT_WIN_H, int(scr.height() * 0.9))
+    except ValueError:
+        w, h = min(DEFAULT_WIN_W, int(scr.width() * 0.8)), min(DEFAULT_WIN_H, int(scr.height() * 0.9))
+    return max(600, min(w, scr.width())), max(400, min(h, scr.height()))
+
+
 class MainWindow(QMainWindow):
+    def _center(self):
+        """窓を画面の中央に出す。"""
+        scr = QGuiApplication.primaryScreen().availableGeometry()
+        g = self.frameGeometry()
+        g.moveCenter(scr.center())
+        self.move(g.topLeft())
+
     def __init__(self, app):
         super().__init__()
         self.setWindowTitle(APP_TITLE)
-        self.resize(1280, 900)
+        self.resize(*window_size())            # 起動したときの大きさ（config.env の WINDOW_WIDTH・WINDOW_HEIGHT で固定できる）
+        self._center()
         self.view = QWebEngineView()
         self.view.setPage(Page(self.view))
         self.bridge = Bridge(app)
@@ -80,7 +117,7 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(self.view)
 
 
-TILE_W, TILE_H, OVERLAP, MAX_TILES = 1500, 1400, 150, 8
+TILE_H, OVERLAP, MAX_TILES = 1100, 150, 8
 DB_WAIT_TRIES, DB_WAIT_SEC = 12, 5                # DBの準備を 5秒×12回＝最大60秒 待つ
 
 
@@ -91,11 +128,29 @@ def _png(img):
     return bytes(buf.data())
 
 
-def _tiles(img):
-    """画面の画像を、中央の幅 TILE_W・高さ TILE_H ごと（少し重ねて）に切り分ける。
-       Claude API は大きな画像を縮めてから読むので、そのまま送ると小さな文字が読みにくくなるため。"""
+def _content_box(img, skip_top=110):
+    """左右の「何も無い余白」（同じ色が縦に続く列）を見つけ、明細などが写っている横の範囲を返す。
+       上の skip_top px（ブラウザのタブやアドレス欄）は判定に使わない。"""
     w, h = img.width(), img.height()
-    x0, cw = (0, w) if w <= TILE_W else ((w - TILE_W) // 2, TILE_W)
+    if w < 400 or h < skip_top + 100:
+        return 0, w
+    ys = range(skip_top, h, 12)
+
+    def busy(x):
+        vals = [QColor(img.pixel(x, y)).lightness() for y in ys]
+        return max(vals) - min(vals) > 18
+    step = 4
+    left = next((x for x in range(0, w, step) if busy(x)), 0)
+    right = next((x for x in range(w - 1, 0, -step) if busy(x)), w - 1)
+    left, right = max(0, left - 24), min(w, right + 24)          # 少し余裕を残す
+    return (left, right - left) if right - left > 300 else (0, w)
+
+
+def _tiles(img):
+    """画面の画像を、左右の余白を削ったうえで、高さ TILE_H ごと（少し重ねて）に切り分ける。
+       横は切らない（金額などの列を切り落とさないため）。"""
+    h = img.height()
+    x0, cw = _content_box(img)
     out, y = [], 0
     while True:
         ch = min(TILE_H, h - y)
@@ -125,6 +180,39 @@ def capture_screens(win):
     return shots[:MAX_TILES]
 
 
+_pdf_pages = []                                    # 作成中の PDF のページ（作り終わるまで消えないように持っておく）
+
+
+def make_pdf(html, path):
+    """HTML を A4縦の PDF にして保存し、できたら開く（余白はここで付ける）。すぐに戻る。"""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    page = QWebEnginePage()
+    _pdf_pages.append(page)
+    layout = QPageLayout(QPageSize(QPageSize.PageSizeId.A4), QPageLayout.Orientation.Portrait,
+                         QMarginsF(12, 11, 12, 11), QPageLayout.Unit.Millimeter)       # 左・上・右・下の余白
+
+    def loaded(ok):
+        if ok:
+            page.printToPdf(path, layout)
+        else:
+            print("[PDF] ページを作れませんでした")
+            _pdf_pages.remove(page)
+
+    def finished(p, ok):
+        print("[PDF] %s %s" % ("作成しました" if ok else "作成に失敗しました", p))
+        if ok:
+            try:
+                os.startfile(p)                            # 既定のアプリ（PDFビューア）で開く
+            except Exception as e:
+                print("[PDF] 開けませんでした: %s" % e)
+        if page in _pdf_pages:
+            _pdf_pages.remove(page)
+    page.loadFinished.connect(loaded)
+    page.pdfPrintingFinished.connect(finished)
+    page.setHtml(html, QUrl.fromLocalFile(os.path.dirname(os.path.abspath(__file__)) + os.sep))
+    return True
+
+
 def main():
     print("[%s] 起動します ..." % APP_TITLE)
     qapp = QApplication(sys.argv)
@@ -140,7 +228,7 @@ def main():
         except Exception as e:
             err = e
             msg = str(e)
-            if "password" in msg or "does not exist" in msg or "card_db_config" in msg:
+            if any(w in msg for w in ("password", "パスワード", "認証", "does not exist", "存在しません", "card_db_config")):
                 break                                 # パスワード違い・DB未作成は待っても直らないので、すぐ知らせる
             print("[%s] DBにまだつながりません（%d/%d）: %s" % (APP_TITLE, i + 1, DB_WAIT_TRIES, msg.strip()))
             time.sleep(DB_WAIT_SEC)
@@ -157,6 +245,7 @@ def main():
     app.clipboard = lambda: QApplication.clipboard().text()      # 「コピペ」ボタンで読むクリップボード
     win = MainWindow(app)
     app.capture = lambda: capture_screens(win)                   # 「スキャン」ボタンで画面を撮る
+    app.pdf = make_pdf                                           # 印刷タブの「PDF作成」
     win.show()
     return qapp.exec()
 

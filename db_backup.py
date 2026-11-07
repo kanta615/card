@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 # =============================================
 # db_backup.py
-# 更新日: 2026-10-25
+# 更新日: 2026-11-06
 # 変更履歴:
+#   2026-11-06 v0.2 ファイルの大きさをバイト数（size_bytes）でも記録する（1MB未満を「0.0MB」ではなく KB で出すため）。
 #   2026-10-25 v0.1 新規作成。DB「card_management」を pg_dump で保存し、結果を backup_status.json に書く
 #                   （monitor14 の db_backup_gdrive.py と同じ考え方。画面のタブの行の右端「バックアップ更新」に出る）。
 #                   保存先は config.env の BACKUP_DIR（Google ドライブのフォルダも可）。古いものは BACKUP_KEEP 個だけ残す。
@@ -37,11 +38,19 @@ def _pg_dump_path(env):
     return "pg_dump"
 
 
-def write_status(ok, size_mb=None, file=None, error=None):
+def write_status(ok, size_mb=None, file=None, error=None, size_bytes=None):
     os.makedirs(os.path.dirname(STATUS_FILE), exist_ok=True)
     with open(STATUS_FILE, "w", encoding="utf-8") as f:
         json.dump({"timestamp": datetime.now().isoformat(timespec="seconds"), "success": ok, "size_mb": size_mb,
-                   "file": file, "error": error}, f, ensure_ascii=False, indent=1)
+                   "size_bytes": size_bytes, "file": file, "error": error}, f, ensure_ascii=False, indent=1)
+
+
+def size_text(n):
+    """ファイルの大きさを読みやすく：1MB未満は KB、10MB以上は整数の MB。"""
+    if n < 1024 * 1024:
+        return "%dKB" % max(1, round(n / 1024))
+    mb = n / 1024 / 1024
+    return "%dMB" % round(mb) if mb >= 10 else "%.1fMB" % mb
 
 
 def run():
@@ -65,14 +74,15 @@ def run():
     if r.returncode != 0 or not os.path.exists(path):
         write_status(False, error=(r.stderr or "pg_dump に失敗しました").strip()[:200])
         return 1
-    size_mb = round(os.path.getsize(path) / 1024 / 1024, 1)
+    size_bytes = os.path.getsize(path)
+    size_mb = round(size_bytes / 1024 / 1024, 1)
     for old in sorted(glob.glob(os.path.join(out_dir, "card_management_*.dump")))[:-keep]:   # 古いものを消す
         try:
             os.remove(old)
         except OSError:
             pass
-    write_status(True, size_mb=size_mb, file=path)
-    print("[バックアップ] %s（%.1fMB）" % (path, size_mb))
+    write_status(True, size_mb=size_mb, file=path, size_bytes=size_bytes)
+    print("[バックアップ] %s（%s）" % (path, size_text(size_bytes)))
     return 0
 
 

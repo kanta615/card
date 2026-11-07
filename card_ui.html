@@ -2,8 +2,11 @@
 <!--
 =============================================
 card_ui.html
-更新日: 2026-11-03
+更新日: 2026-11-06
 変更履歴:
+  2026-11-06 v7.4 見出しを「Card Management　Ver.2」に。
+  2026-11-04 v7.3 明細・ルールの分割払いの行に、支払日（12/28払い など）を添える（月々の支払額は、その請求のご利用月に数えるようにしたため）。
+  2026-11-03 v7.2 自動で先月に切り替えたあと、今月のご利用が取り込まれたら、明細タブ・ルールタブを開いたときに今月へ戻す（取込の確定でも戻す）。
   2026-11-03 v7.1 取込・明細・ルールの一覧で、取り込んだ日が今日か昨日の明細の店名の右にオレンジの「NEW」。
                   月間分析の理想ラインを4日遅れで引く（明細が4日ほど遅れて入るため）。説明の文にもそのことを書く。
   2026-11-01 v7.0 印刷タブの中にタブ（月間分析表・AI分析表）。それぞれに「プレビュー」と「PDF作成」。プレビューはPDFと同じレイアウトを
@@ -572,7 +575,7 @@ tr.splitrow .shopcell .sub{font-size:11px}
 <div class="wrap">
   <header class="top">
     <h1>Card Management</h1>
-    <span class="asof">Ver.1</span>
+    <span class="asof">Ver.2</span>
   </header>
   <div id="errBar"></div>
   <nav class="tabs" role="tablist" id="tabs">
@@ -1330,7 +1333,7 @@ function groupRowsHtml(groups, editCat, categories, flagCol) {           // flag
   const fc = flagCol ? '<td></td>' : '';
   return groups.map(g =>
     `<tr class="cat" data-cat="${U.esc(g.cat)}"><td>${U.esc(g.cat)}${g.group ? `<span class="grptag">${U.esc(g.group)}</span>` : ''}</td><td class="cnt">${g.n}件</td><td></td><td></td>${fc}<td class="num">${U.yen(g.sum)}</td><td></td></tr>` +
-    g.items.map(t => `<tr class="item${t.split ? ' splitrow' : ''}" data-cat="${U.esc(g.cat)}"><td>${U.slash(t.date)}</td><td>${tagCard(t.card)}</td><td class="shopcell" data-id="${t.id}" data-shop="${U.esc(t.shop_raw || t.shop)}" data-amount="${t.amount}">${U.esc(t.shop)}${t.new ? '<span class="newtag">NEW</span>' : ''}${t.split ? ` <span class="tag plan">分割払い ${t.split.k}/${t.split.n}回目</span><div class="sub">購入 ${U.slash(t.split.used)}（月々の支払額）</div>` : (t.pay_n > 1 ? ` <span class="tag plan">${t.pay_n}回払い</span>` : '')}${!editCat && !t.split ? ` <button class="linkbtn editbtn" data-edit="${t.id}" title="店名・金額を直す">直す</button>` : ''}</td>
+    g.items.map(t => `<tr class="item${t.split ? ' splitrow' : ''}" data-cat="${U.esc(g.cat)}"><td>${U.slash(t.date)}</td><td>${tagCard(t.card)}</td><td class="shopcell" data-id="${t.id}" data-shop="${U.esc(t.shop_raw || t.shop)}" data-amount="${t.amount}">${U.esc(t.shop)}${t.new ? '<span class="newtag">NEW</span>' : ''}${t.split ? ` <span class="tag plan">分割払い ${t.split.k}/${t.split.n}回目</span><div class="sub">購入 ${U.slash(t.split.used)}${t.split.pay ? `・${U.md(t.split.pay)}払い` : ''}（月々の支払額）</div>` : (t.pay_n > 1 ? ` <span class="tag plan">${t.pay_n}回払い</span>` : '')}${!editCat && !t.split ? ` <button class="linkbtn editbtn" data-edit="${t.id}" title="店名・金額を直す">直す</button>` : ''}</td>
       <td class="kubun">${editCat ? `<select class="catsel" data-shop="${U.esc(t.shop)}" data-id="${t.id}" aria-label="${U.esc(t.shop)}の区分">${categories.concat(t.uncat ? ['未分類'] : []).map(c => `<option ${c === g.cat ? 'selected' : ''}>${U.esc(c)}</option>`).join('')}</select>${t.manual ? ` <span class="kind ui">手動</span> <button class="linkbtn" data-unmanual="${t.id}">解除</button>` : ''}`
                                   : U.esc(g.cat) + (t.manual ? ' <span class="kind ui">手動</span>' : '')}</td>
       ${flagCol ? `<td class="flagcell${t.flag ? ' on' : ''}"><label><input type="checkbox" class="flagchk" data-flag="${t.id}" ${t.flag ? 'checked' : ''} aria-label="${U.esc(t.shop)}に注目"><span class="flagtxt">注目</span></label></td>` : ''}
@@ -1342,6 +1345,9 @@ const listTotal = (ym, n, sum) => `${U.ymLabel(ym)}　${n}件・${U.yen(sum)}`;
 /* 月が替わった直後：今月のご利用がまだ1件も無ければ、明細タブ・ルールタブは先月を出す（月ごとに1回だけ） */
 function autoBackMonth(d) {
   state.autoBack = state.autoBack || {};
+  if (state.autoBackNote && d.ym !== d.this_ym && d.this_n_one > 0) {   // 自動で先月にしたあと、今月のご利用が入ったら今月へ戻す
+    state.ym = d.this_ym; state.autoBackNote = null; return true;
+  }
   if (d.n_one || d.ym !== d.this_ym || state.autoBack[d.ym] || state.listFocus) return false;
   state.autoBack[d.ym] = true;
   const [y, m] = d.ym.split('-').map(Number), p = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
@@ -1589,6 +1595,7 @@ function renderPlan(P) {
     <div class="row" style="margin-top:12px"><button class="btn" id="pvOk">取込を確定</button><button class="btn ghost" id="pvNo">取り消す</button></div>`;
   $('#pvOk').onclick = async () => { const r = await api('commit_import'); renderPlan(null);
     if (r.ok) { state.stYm = state.stYm || {}; state.stYm[P.card] = (P.statement && P.statement.pay_ym) || null; state.txf = P.card; }   // 取り込んだページの支払月の一覧へ
+    if (r.ok && state.autoBackNote) { const n = await api('now'); state.ym = n.ym; state.autoBackNote = null; state.autoBack = {}; }   // 自動で先月にしていたら今月へ
     await render();
     if (r.ok) paneMsg(r.card, 'ok', `取り込みました。登録${r.add}件（置き換えで外した明細 ${r.remove}件）。`); };
   $('#pvNo').onclick = async () => { await api('cancel_import'); renderPlan(null); };
