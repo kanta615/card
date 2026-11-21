@@ -1,10 +1,17 @@
 # -*- coding: utf-8 -*-
 # =============================================
 # csv_loader.py
-# 更新日: 2026-10-24
+# 更新日: 2026-11-15
 # 変更履歴:
 #   2026-10-10 v0.1 新規作成。楽天（3行1件・空行区切り）とイオン（4行1件）の明細ファイルを読み、
 #                   列をそろえて返す。判定・計算は持たない（ロジックは card_logic.py に一本化）。
+#   2026-11-15 v1.8 支払月の見出しが複数あるときは、明細のすぐ上の見出しを使う。お支払い予定金額の読み方を直した：ページには前の月の「お支払い金額」（確定）も並ぶので、そのページの支払月の見出しの
+#                   すぐ後ろにある金額を選び、「お支払い予定金額」を「お支払い金額」より優先する。「未確定 57,146 円」のように未確定と
+#                   金額が並ぶときは、その金額を読む（pay_total_note="未確定"）。
+#   2026-11-15 v1.7 e-NAVIのページ：「¥ 6,050金額調整あり」のように金額と「金額調整あり」が1行につながった明細も読む（これまで読めずに
+#                   抜けていた）。「金額調整あり」の明細は返金としてマイナスの金額にする。ページの「お支払い予定金額」を読み、
+#                   notes["statement"]["pay_total"] に入れる（未確定なら pay_total_note="未確定"）。
+#   2026-11-06 v1.6 楽天VISA（rakuten_visa）も、楽天JCBと同じ e-NAVI の形式で読む。
 #   2026-10-24 v1.5 ページのコピーの分割払いの「○回目」を、見出しが無いときも k として残す（支払月は card_logic が見分ける）。
 #   2026-10-23 v1.4 e-NAVIのCSVの分割払いに、ページと同じ「ご利用金額」（支払総額 − 手数料）を principal として残す。
 #   2026-10-11 v1.3 イオンの請求書PDF（ご請求明細書兼ご利用明細書）にも対応。見出しと数字が離れて入っているため、
@@ -334,6 +341,37 @@ def read_aeon_csv(text):
 # ── 楽天e-NAVIの明細ページのコピー（クリップボード） ─────────────────
 _DATE_LINE = re.compile(r"\d{4}/\d{1,2}/\d{1,2}")
 _YEN_LINE = re.compile(r"[¥￥]\s*-?[\d,]+|-?[\d,]+\s*円")
+_YEN_HEAD = re.compile(r"(?P<amt>[¥￥]\s*-?[\d,]+|-?[\d,]+\s*円)\s*(?P<rest>\S.*)")     # 「¥ 6,050金額調整あり」
+_PAY_TOTAL = re.compile(r"お支払い?予定金額|お支払い?金額(?!を)(?!合計)|ご請求金額")
+
+
+def _page_pay_total(L, head_i=None):
+    """ページの「お支払い予定金額」：(金額, 注記)。見つからなければ (None, None)。リボの合計などは読まない。
+       ページには前の月の「お支払い金額」（確定）も並ぶので、①そのページの支払月の見出し（head_i 行目）のすぐ後ろにあるもの、
+       ②「お支払い予定金額」、③最初に見つかったもの、の順に選ぶ。「未確定 57,146 円」は 57,146 円・注記「未確定」。"""
+    cands = []
+    for i, l in enumerate(L):
+        m0 = _PAY_TOTAL.search(l)
+        if not m0 or "リボ" in l or "変更" in l:
+            continue
+        note, amt = None, None
+        for s in [l[m0.end():]] + L[i + 1:i + 5]:
+            if "未確定" in s:
+                note = "未確定"
+            m = re.search(r"[¥￥]\s*(-?[\d,]+)|(-?[\d,]+)\s*円", s)
+            if m:
+                amt = amount(m.group(1) or m.group(2))
+                break
+            if s and _DATE_LINE.fullmatch(s):          # 明細が始まったら、そこまで
+                break
+        near = head_i is not None and 0 <= i - head_i <= 8
+        cands.append((0 if near else 1, 0 if "予定" in m0.group(0) else 1, i, amt, note))
+    if not cands:
+        return None, None
+    best = sorted(cands)[0]
+    return best[3], best[4]
+
+
 _USER = re.compile(r"(本人|家族)(カード|会員)?\d*")
 # 1件が1行にまとまったとき（空白区切り）の読み方
 _ONE_LINE = re.compile(r"(?P<date>\d{4}/\d{1,2}/\d{1,2})\s+(?P<shop>.+?)\s+(?P<orig>ご利用金額[：:]\s*[¥￥]?\s*[\d,]+\s+)?"
@@ -371,8 +409,13 @@ def read_enavi_web(text):
     """e-NAVIの明細ページを全選択してコピーした文字を読む。戻り値: (recs, errors, notes)
        1件は「利用日 / 店名 / [ご利用金額：¥…] / 利用者 / 支払方法 / [(n回目)] / 金額 / 支払金額を変更する」。"""
     L = _unfold([unicodedata.normalize("NFKC", l).strip() for l in lines(text)])
-    m = re.search(r"(\d{4})年\s*(\d{1,2})月\s*(\d{1,2})日\s*(?:\S{0,3})?支払", "\n".join(L))
+    joined = "\n".join(L)
+    heads = list(re.finditer(r"(\d{4})年\s*(\d{1,2})月\s*(\d{1,2})日\s*(?:\S{0,3})?支払", joined))
+    first_row = next((i for i, l in enumerate(L) if _DATE_LINE.fullmatch(l)), len(L))
+    before = [h for h in heads if joined[:h.start()].count("\n") < first_row]
+    m = (before[-1] if before else heads[0]) if heads else None         # 明細のすぐ上の見出し（前の月の見出しが並んでいても）
     stmt_ym = "%s-%02d" % (m.group(1), int(m.group(2))) if m else None
+    head_i = joined[:m.start()].count("\n") if m else None             # 支払月の見出しの行
     starts = [i for i, l in enumerate(L) if _DATE_LINE.fullmatch(l)]
     recs, errors, adjusted, inst = [], [], [], {}
     for n_i, i in enumerate(starts):
@@ -389,6 +432,10 @@ def read_enavi_web(text):
         amt_line = next((l for l in rest[1:] if _YEN_LINE.fullmatch(l) or l in ("-", "−")), None)
         if amt_line is None and rest and _YEN_LINE.fullmatch(rest[0]):     # 支払方法の欄が無い形
             amt_line = rest[0]
+        if amt_line is None:                           # 「¥ 6,050金額調整あり」のように、金額の後ろに文字が続く形
+            hm = next((_YEN_HEAD.fullmatch(l) for l in rest[1:] if _YEN_HEAD.fullmatch(l)), None)
+            if hm:
+                amt_line = hm.group("amt")
         orig = next((re.search(r"([\d,]+)", l).group(1) for l in block if l.startswith("ご利用金額")), None)
         pm = re.match(r"分割(\d+)回払い", pay)
         if pm:
@@ -416,13 +463,20 @@ def read_enavi_web(text):
         if a is None:
             errors.append({"line": i + 1, "reason": "金額が読めない（%s %s）" % (L[i], block[0])})
             continue
-        if any("金額調整" in l for l in block):
+        if any("金額調整" in l for l in block):        # 金額調整あり＝返金：マイナスの金額にする（符号は取込のときに確かめる）
+            a = -abs(a)
             adjusted.append(dict(rec, amount=a))
+            recs.append(dict(rec, amount=a, adjust=True))
+            continue
         recs.append(dict(rec, amount=a))
     recs.extend(inst.values())
     # ページのコピーにはキャンセル（返金）の欄が無いので、すでにある返金の明細は残す（keep_refunds）
+    pay_total, pay_note = _page_pay_total(L, head_i)
+    st = {"pay_ym": stmt_ym} if stmt_ym else None
+    if st is not None or pay_total is not None or pay_note:
+        st = dict(st or {}, pay_total=pay_total, pay_total_note=pay_note)
     return recs, errors, {"cancel": [], "installments": len(inst), "adjusted": adjusted, "keep_refunds": True,
-                          "statement": {"pay_ym": stmt_ym} if stmt_ym else None}
+                          "statement": st}
 
 
 # ── イオン（暮らしのマネーサイト）の明細ページのコピー ──────────────
@@ -550,7 +604,7 @@ def read_bill_pdf(raw):
 def read_card(card, text):
     """カード種別に応じた読み方で読む（どちらの形式かの判定は card_logic.detect_format）。
        戻り値: (recs, errors, notes)"""
-    if card == "rakuten":
+    if card != "aeon":                                   # 楽天JCB・楽天VISA（どちらも e-NAVI の形式）
         if is_enavi_csv(text):
             return read_rakuten_csv(text)
         r, e = read_rakuten(text)

@@ -1,12 +1,18 @@
 # -*- coding: utf-8 -*-
 # =============================================
 # card_view.py
-# 更新日: 2026-11-06
+# 更新日: 2026-11-15
 # 変更履歴:
 #   2026-10-11 v0.1 新規作成。画面（card_ui.html）からの依頼を受け、card_logic の結果を
 #                   表示用のデータ（JSON）に並べ替えて返す窓口。判定・計算は持たない。
 #   2026-10-20 v3.7 月ナビ・年のナビの右に出す「本日・残り日数」（today_info）。
 #   2026-10-23 v5.0 照合の結果から直す：明細を外す do_delete_txn()（店名を直すのは do_edit_txn を使う）。
+#   2026-11-15 v6.5 「あと○円/日」は月間・食費・消耗品費だけに出す（L.PER_DAY_UNITS）。
+#   2026-11-15 v6.4 ページと照合：ページの「お支払い予定金額」を読み、一覧の合計と比べた結果（同額か、差額）を返す。
+#   2026-11-14 v6.3 現金タブ：do_cash（月の一覧と入力用の区分）・do_cash_add・do_cash_update・do_cash_delete。
+#   2026-11-10 v6.2 データの遅れを6日に（card_logic.DATA_LAG_DAYS）。説明の注釈を合わせた。
+#   2026-11-06 v6.1 楽天VISA（rakuten_visa）を加えた：スキャン・コピペ・照合は楽天JCBと同じ e-NAVI の読み方。請求書PDFは、
+#                   楽天の請求書なら、入れた枠（楽天JCB・楽天VISA）のカードとして保存する。
 #   2026-11-06 v6.0 バックアップの大きさは、1MB未満なら KB で出す（「0.0MB」と出ていたため）。記録にバイト数が無いときは、
 #                   バックアップのファイルそのものの大きさを見る（無ければ「1MB未満」）。
 #   2026-11-03 v5.9 明細タブ・ルールタブに、今月の1回払いの件数（this_n_one）を返す（自動で先月に切り替えたあと、今月に戻すため）。
@@ -227,7 +233,7 @@ class CardApp:
         P["per_day"] = L.per_day_left(P["remain"], ym, self.today())
         a0, b0 = L.month_range(ym)
         cur = a0 <= self.today() <= b0
-        P["bar"] = _bar(P["pct"], P["ideal_pct"] if cur and P["ideal_pct"] < 100 else None)   # 最初の4日は0％の位置に線
+        P["bar"] = _bar(P["pct"], P["ideal_pct"] if cur and P["ideal_pct"] < 100 else None)   # 最初の遅れの日数（6日）は0％の位置に線
         return dict(self._month_summary(ym), ym=ym, plain=P)
 
     def do_dashboard(self, ym):
@@ -395,14 +401,14 @@ class CardApp:
         a, b_end = L.month_range(ym)
         info = {"dim": L.dim(ym), "state": "future" if ref is None else ("cur" if ref < b_end else "past"),
                 "day": int(ref[8:10]) if ref else 0}
-        info["lag_day"] = L.lag_day(ym, today)                    # 明細は4日遅れで入るので、理想ラインはこの日までで引く
+        info["lag_day"] = L.lag_day(ym, today)                    # 明細は DATA_LAG_DAYS（6日）遅れで入るので、理想ラインはこの日までで引く
         info["lag"] = L.DATA_LAG_DAYS
         info["ideal"] = round(info["lag_day"] / info["dim"] * 100) if info["state"] == "cur" else None
         blocks = []
         for b in self._blocks():
             M = L.unit_block(d, ym, today, b["unit"])
             blocks.append(dict(b, cmp=L.month_compare(d, ym, b["cats"]), days=L.use_days(d, a, b_end, b["cats"]),
-                               per_day=L.per_day_left(M["remain"], ym, today), group_actual=M.get("group_actual"), **{k: M[k] for k in ("state", "pct", "actual", "target", "carry", "remain", "base")},
+                               per_day=L.per_day_left(M["remain"], ym, today) if b["unit"].get("key") in L.PER_DAY_UNITS else None, group_actual=M.get("group_actual"), **{k: M[k] for k in ("state", "pct", "actual", "target", "carry", "remain", "base")},
                                color=L.band_color(M["pct"]), bar=_bar(M["pct"], M["ideal_pct"]),
                                input=L.cat_base(d, ym, b["cat"]) if b["cat"] else None))
         bill = L.bills_for_month(d, ym)
@@ -423,8 +429,11 @@ class CardApp:
             return {"ok": False, "file": name, "message": str(e)}
         except Exception as e:
             return {"ok": False, "file": name, "message": "PDFを読めませんでした（%s）。" % e}
-        if card and b["card"] != card:
-            return {"ok": False, "file": name, "message": "これは%sカードの請求書です。%sの枠に入れてください。" % (L.CARDS[b["card"]], L.CARDS[b["card"]])}
+        if card and L.card_kind(card) == b["card"]:             # 楽天の請求書は、入れた枠（楽天JCB・楽天VISA）のカードとして保存
+            b = dict(b, card=card)
+        elif card and b["card"] != card:
+            name_ = "楽天（JCB・VISA）" if b["card"] == "rakuten" else L.CARDS[b["card"]]
+            return {"ok": False, "file": name, "message": "これは%sカードの請求書です。%sの枠に入れてください。" % (name_, name_)}
         old = self.data.settings.get("billing_history", {}).get(b["card"], {}).get(b["ym"])
         L.set_billing_history(self.data, b["card"], [b], src="pdf")
         self.save()
@@ -468,6 +477,36 @@ class CardApp:
         except Exception:
             return []
 
+    # ── 現金（手入力） ────────────────────────────────────
+    def do_cash(self, ym=None):
+        ym = self._ym(ym)
+        r = L.cash_list(self.data, ym)
+        return dict(r, ym=ym, today=self.today(), categories=self.data.settings["categories"])
+
+    def do_cash_add(self, date, shop, cat, amount, include=True, memo="", flag=False):
+        try:
+            cid = L.add_cash(self.data, date, shop, cat, amount, include, memo, flag)
+        except ValueError as e:
+            return {"ok": False, "message": str(e)}
+        self.save()
+        return {"ok": True, "id": cid, "ym": date[:7]}
+
+    def do_cash_update(self, id, **f):
+        try:
+            r = L.update_cash(self.data, id, **f)
+        except ValueError as e:
+            return {"ok": False, "message": str(e)}
+        self.save()
+        return {"ok": True, "row": r}
+
+    def do_cash_delete(self, id):
+        try:
+            x = L.delete_cash(self.data, id)
+        except ValueError as e:
+            return {"ok": False, "message": str(e)}
+        self.save()
+        return {"ok": True, "message": "%s　%s　¥{:,} を消しました。".format(x["amount"]) % (x["date"].replace("-", "/"), x.get("shop_raw") or x["shop"])}
+
     def do_statement(self, card="rakuten", pay_ym=None):
         """取込タブ：カード会社の明細ページと同じ並びの一覧（支払月ごと）。請求書PDF・明細書の請求額があれば照合する。"""
         d, today = self.data, self.today()
@@ -499,9 +538,12 @@ class CardApp:
         if not recs:
             return {"ok": False, "message": "クリップボードに%sの明細が見つかりませんでした。" % L.CARDS[card]}
         page_ym = (notes.get("statement") or {}).get("pay_ym")
+        if not page_ym and L.card_kind(card) == "rakuten":              # 見出しが無いコピー：明細から支払月を見分ける
+            page_ym = L._best_ym([r for r in recs if L.pay_count(r) <= 1], card)
         pay_ym = page_ym or pay_ym or L.open_pay_ym(card, self.today())
-        c = L.compare_statement(self.data, card, pay_ym, recs)
-        return dict(c, ok=True, card=card, pay_ym=pay_ym, page_ym=page_ym)
+        st = notes.get("statement") or {}
+        c = L.compare_statement(self.data, card, pay_ym, recs, pay_total=st.get("pay_total"))
+        return dict(c, ok=True, card=card, pay_ym=pay_ym, page_ym=page_ym, pay_total_note=st.get("pay_total_note"))
 
     def do_ai_get(self, ym):
         """保存してあるその月のAI分析の結果（無ければ None）。"""
@@ -662,7 +704,7 @@ class CardApp:
         return self._plan_summary(p, card, name)
 
     # ── スキャン（ブラウザに表示した明細ページを画像で読む） ─────────────────
-    SCAN_SITE = {"rakuten": "e-NAVI", "aeon": "暮らしのマネーサイト"}
+    SCAN_SITE = {"rakuten": "e-NAVI", "rakuten_visa": "e-NAVI", "aeon": "暮らしのマネーサイト"}
 
     def _scan(self, card):
         return self.scans.setdefault(card, {"rows": [], "pay_title": None, "shots": 0})
@@ -742,7 +784,8 @@ class CardApp:
 
     def do_plan_clipboard(self, card, text=None):
         """取込タブの「コピペ」：クリップボードの文字（e-NAVIの明細ページを全選択してコピーしたもの）を読む。"""
-        site = {"rakuten": ("e-NAVI", csv_loader.read_enavi_web), "aeon": ("暮らしのマネーサイト", csv_loader.read_aeon_web)}
+        site = {"rakuten": ("e-NAVI", csv_loader.read_enavi_web), "rakuten_visa": ("e-NAVI", csv_loader.read_enavi_web),
+                "aeon": ("暮らしのマネーサイト", csv_loader.read_aeon_web)}
         if card not in site:
             return {"ok": False, "message": "このカードのコピペには対応していません。"}
         sname, reader = site[card]
@@ -751,7 +794,7 @@ class CardApp:
         if not (text or "").strip():
             return {"ok": False, "message": "クリップボードが空です。%sの明細ページで Ctrl+A → Ctrl+C を押してから、もう一度押してください。" % sname}
         name = "クリップボード_%s画面" % sname
-        if card == "rakuten" and not csv_loader.read_enavi_web(text)[0]:
+        if L.card_kind(card) == "rakuten" and not csv_loader.read_enavi_web(text)[0]:
             hist = csv_loader.read_billing_history(text)
             if hist:                                           # ご請求額の履歴のコピー
                 self.pending, self.pending_raw = {"kind": "history", "card": card, "items": hist}, (name + "_請求額.txt", text.encode("utf-8"))
@@ -782,7 +825,8 @@ class CardApp:
                 "remove": len(p["remove"]), "dup": short(p["dup"]), "lost": short(p["lost"]),
                 "carried": p["carried"], "errors": p["errors"],
                 "cancel": short(p.get("cancel", [])), "installments": p.get("installments", 0),
-                "statement": p.get("statement"), "sum": sum(r["amount"] for r in p["add"]), "adjusted": short(p.get("adjusted", [])),
+                "statement": p.get("statement"), "sum": sum(r["amount"] for r in p["add"]), "adjusted": short(p.get("adjusted", [])), "adjust_sign": p.get("adjust_sign", -1),
+                "pay_total": (p.get("statement") or {}).get("pay_total"),
                 "dropped": short(sorted(p.get("dropped", []), key=lambda x: (x["date"], -x["amount"]), reverse=True)),
                 "inst_fix": p.get("inst_fix", [])}
 

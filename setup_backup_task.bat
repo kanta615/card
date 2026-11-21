@@ -1,9 +1,12 @@
 @echo off
 rem =============================================
 rem setup_backup_task.bat（DBバックアップを毎日自動で動かす登録）
-rem 更新日: 2026-10-25
+rem 更新日: 2026-11-20
 rem 変更履歴:
-rem   2026-10-25 v0.1 新規作成。db_backup.py を毎日 09:30 に動かすよう、Windows のタスク スケジューラに登録する。
+rem   2026-11-20 v0.3 毎日動かす時刻を 09:30 → 10:00 に。
+rem   2026-11-20 v0.2 09:30 にパソコンが寝ていた・電源が切れていた日は、次に起動したときにすぐ動くようにした（StartWhenAvailable）。
+rem                   電池で動いているノートでも止めない。
+rem   2026-10-25 v0.1 新規作成。db_backup.py を毎日 10:00 に動かすよう、Windows のタスク スケジューラに登録する。
 rem 使い方:
 rem   登録 … このファイルを黒い画面で実行（時刻を変えるときは  setup_backup_task.bat 21:00  のように指定）
 rem   解除 … setup_backup_task.bat /remove
@@ -14,7 +17,7 @@ set "APPDIR=%~dp0"
 if "%APPDIR:~-1%"=="\" set "APPDIR=%APPDIR:~0,-1%"
 set "TASK=CardManagement_DB_Backup"
 set "TMPF=%TEMP%\card_management_python.txt"
-set "AT=09:30"
+set "AT=10:00"
 if /i "%~1"=="/remove" goto remove
 if not "%~1"=="" set "AT=%~1"
 
@@ -41,7 +44,8 @@ echo       OK : %PYW%
 echo [3/3] タスク スケジューラに登録しています ...
 schtasks /create /f /sc daily /st %AT% /tn "%TASK%" /tr "\"%PYW%\" \"%APPDIR%\db_backup.py\"" >nul
 if errorlevel 1 goto err_task
-echo       OK : タスク名 %TASK%（毎日 %AT%）
+powershell -NoProfile -Command "$s = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries; Set-ScheduledTask -TaskName '%TASK%' -Settings $s | Out-Null" >nul 2>nul
+echo       OK : タスク名 %TASK%（毎日 %AT%。その時刻に動けなかった日は、次に起動したときに動きます）
 echo.
 choice /c YN /m "今すぐ1回バックアップしてみますか"
 if errorlevel 2 goto end

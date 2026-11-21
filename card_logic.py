@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 # =============================================
 # card_logic.py
-# 更新日: 2026-11-04
+# 更新日: 2026-11-17
 # 変更履歴:
 #   2026-10-10 v0.1 新規作成。プレビュー v1.0（card_monitor_preview.html）の JS の Logic を Python へ移植。
 #                   店名の正規化、仕分け（手動修正 > 画面で追加したルール > 追加ルール > 初期ルール）、
@@ -29,6 +29,22 @@
 #   2026-10-11 v1.0 クリップボード（e-NAVIの明細ページのコピー）からの取込に対応（plan_import に reader を渡せるようにした）。
 #                   分割払いは「同じ利用日・店名・回数」を同じ購入とみなす。ページのコピーの分割払い（支払総額が無い）は、
 #                   すでにある分割払い（CSVで取り込んだもの）を上書きしない。
+#   2026-11-17 v7.8 月間分析の「月間」に、カードごとの利用額（by_card：楽天JCB・楽天VISA・イオン、現金は使ったときだけ）と、
+#                   先月・昨年の利用額（cmp）を付ける。
+#   2026-11-15 v7.7 「あと○円/日」の残り日数は、今日を含めた月末までの日数（ヘッダーの「残り○日」と同じ）にした。遅れの日数は
+#                   理想ラインだけに使う。「あと○円/日」を出すのは、月間・食費・消耗品費だけ（PER_DAY_UNITS）。
+#   2026-11-15 v7.6 ページの「金額調整あり」の明細は、返金としてマイナスで数える（田島さんの指示）。ただしページの「お支払い金額」と
+#                   照らして、プラスで数えたときにだけ合う場合はプラスに戻す（2026年10月27日払いの ¥795 は、請求書PDFでもプラスで請求されていた）。
+#                   お支払い金額の無いページでは、すでに同じ明細がプラスで入っていればそれに合わせる。
+#   2026-11-15 v7.5 ページの「お支払い予定金額」を、照合で一覧の合計と比べる（compare_statement の pay_total・app_total・diff）。
+#                   ページの返金（金額調整あり＝マイナス）が、CSVで取り込んだキャンセルの明細と同じなら二重に足さない。
+#   2026-11-14 v7.4 現金の手入力（現金タブ）：add_cash・update_cash・delete_cash・cash_list。「分析に加える」現金は card="cash" の明細として
+#                   data.txns に入れ（明細・カレンダー・分析・ルール・印刷の対象）、区分は手動の区分（data.manual）で持つ。「加えない」現金は
+#                   settings["cash_hidden"] に置き、現金タブでだけ見る。現金は支払の予定・請求額・取込には入れない。表示名は CARD_NAMES。
+#   2026-11-10 v7.3 データの遅れを4日 → 6日に（DATA_LAG_DAYS）。理想ライン・「あと○円/日」・月間分析の説明の文が6日で計算される。
+#   2026-11-06 v7.2 カードを3枚に：楽天JCB（内部の名前は今までの rakuten のまま）・楽天VISA（rakuten_visa）・イオン。
+#                   楽天VISA は楽天JCBと同じ決まり（末日締め・27日払い・e-NAVIの形式）。card_kind() で「楽天の仲間か、イオンか」を見分ける。
+#                   置き換え・照合・請求額はカードごとなので、VISA を取り込んでも JCB の明細は外れない。
 #   2026-11-04 v7.1 分割払いの月々の支払額は、その請求のご利用月（支払月の1か月前）に数える。11月27日払いの分は10月のご利用として
 #                   数える（1回払いを利用日で数えるのと合わせる）。月々の行の date はご利用月の日付、支払日は pay_date・pay_ym に持つ。
 #   2026-11-04 v7.0 1回払いの支払月は、決まり（楽天：ご利用月の翌月、イオン：10日締め）より前にはしない。締めのあとのご利用が
@@ -160,7 +176,16 @@ from datetime import date, timedelta, datetime
 
 import csv_loader
 
-CARDS = {"rakuten": "楽天", "aeon": "イオン"}
+CARDS = {"rakuten": "楽天JCB", "rakuten_visa": "楽天VISA", "aeon": "イオン"}   # 表示の順もこの順
+
+
+CASH = "cash"
+CARD_NAMES = dict(CARDS, cash="現金")                # 表示用（カード3枚＋現金）
+
+
+def card_kind(card):
+    """カードの仲間：楽天JCB・楽天VISA は 'rakuten'（e-NAVI・末日締め・27日払い）、イオンは 'aeon'。"""
+    return "aeon" if card == "aeon" else "rakuten"
 UNCAT = "未分類"
 CATEGORIES = ["食費", "ドラッグストア", "コスメ", "Amazon", "嗜好品", "電化製品家具費", "日用品", "光熱費", "事業経費", "交通費",
               "車両費", "医療費", "通信費", "保険", "サブスク", "衣料", "交際費"]
@@ -266,7 +291,8 @@ def default_settings():
         "month_notes": {},                       # 月ごとのコメント（'YYYY-MM' → 文）
         "scan_fixes": {"dovo": "povo"},
         "search_tags": ["ヤマダストア-ニシノミヤテン"],
-        "flags": [],                             # 明細タブの「注目」を付けた明細のid
+        "flags": [],
+        "cash_hidden": [],                       # 現金タブの「分析に加えない」現金                             # 明細タブの「注目」を付けた明細のid
         "new_batches": [],                       # NEW：直近2回の取り込み（確定）の日時
         "food_shops": list(FOOD_SHOPS),          # カレンダーの「食品購入額」で数えるスーパー   # 明細タブの「店名で検索」のタグ（押すとすぐ検索）          # スキャン（画像の読み取り）でよくある読み違い → 正しい表記
         "budget_groups": [],                     # 共同枠（いくつかの区分で1つの予算を一緒に使う）
@@ -589,27 +615,63 @@ def group_by_category(data, txns):
 
 # ── 取込（置き換え方式） ───────────────────────────────
 def plan_import(data, card, file_name, text, reader=None):
+    """取り込みの計画。ページの「金額調整あり」の明細の符号（返金のマイナスか、そのままのプラスか）も、ここで決める。
+       まずマイナス（返金）で計画し、ページのお支払い金額に合わずプラスなら合うときだけプラスにする。"""
+    p = _plan_import_core(data, card, file_name, text, reader, adjust_sign=-1)
+    if not p.get("ok") or not p.get("has_adjust"):
+        return p
+    st = p.get("statement") or {}
+    pay_ym, pay_total = st.get("pay_ym"), st.get("pay_total")
+
+    def total_of(plan):
+        d2 = copy.deepcopy(data)
+        commit_import(d2, copy.deepcopy(plan))
+        return statement_rows(d2, card, pay_ym)["total"]
+    def already_plus():                                # すでに同じ明細がプラスで入っているか
+        return any(x["card"] == card and x["date"] == a["date"] and x["amount"] == abs(a["amount"])
+                   and _same_shop(x.get("shop_raw") or x["shop"], a["shop_raw"]) for a in p.get("adjusted", []) for x in data.txns)
+    if pay_ym and pay_total is not None:
+        t_neg = total_of(p)
+        if t_neg == pay_total:
+            use_pos = False                            # マイナス（返金）で、お支払い金額に合う
+        else:
+            p2 = _plan_import_core(data, card, file_name, text, reader, adjust_sign=1)
+            t_pos = total_of(p2) if p2.get("ok") else None
+            use_pos = t_pos == pay_total or (t_pos != pay_total and already_plus())   # どちらも合わなければ、入っている明細に合わせる
+    else:                                              # お支払い金額が分からない：すでに同じ明細がプラスで入っていれば合わせる
+        use_pos = already_plus()
+    if use_pos:
+        p = _plan_import_core(data, card, file_name, text, reader, adjust_sign=1)
+    p["adjust_sign"] = 1 if use_pos else -1
+    return p
+
+
+def _plan_import_core(data, card, file_name, text, reader=None, adjust_sign=-1):
     """ファイルの期間内にある同じカードの明細を外し、ファイルの内容で入れ替える計画を作る（保存はしない）。
        reader を渡すと形式の判定を飛ばしてそれで読む（クリップボードのページのコピーなど）。"""
     if reader is None:
         fmt = detect_format(text)
         if fmt is None:
             return {"ok": False, "message": "このファイルは楽天・イオンどちらの明細形式とも一致しません。ダウンロードしたファイルか確認してください。"}
-        if fmt != card:
-            return {"ok": False, "message": "このファイルは%sカードの形式です。%sカードの枠に入れてください。" % (CARDS[fmt], CARDS[fmt])}
+        if fmt != card_kind(card):
+            name = "楽天（JCB・VISA）" if fmt == "rakuten" else CARDS[fmt]
+            return {"ok": False, "message": "このファイルは%sカードの形式です。%sの枠に入れてください。" % (name, name)}
         recs0, errors, notes = csv_loader.read_card(card, text)
     else:
         recs0, errors, notes = reader(text)
+    has_adjust = any(r.get("adjust") for r in recs0)               # 金額調整あり：符号は plan_import が決める
+    recs0 = [dict(r, amount=adjust_sign * abs(r["amount"])) if r.get("adjust") else r for r in recs0]
+    notes = dict(notes, adjusted=[dict(a, amount=adjust_sign * abs(a["amount"])) for a in notes.get("adjusted", [])])
     if not recs0:
         return {"ok": False, "message": "読み取れる明細がありませんでした。"}
-    recs = [dict({k: v for k, v in r.items() if k not in ("in_range", "weak")}, card=card, shop=norm_shop(r["shop_raw"]),
+    recs = [dict({k: v for k, v in r.items() if k not in ("in_range", "weak", "adjust")}, card=card, shop=norm_shop(r["shop_raw"]),
                  file=file_name, seq=i, _range=r.get("in_range", True), _weak=r.get("weak", False)) for i, r in enumerate(recs0)]
-    if card == "rakuten" and notes.get("keep_refunds") and not (notes.get("statement") or {}).get("pay_ym"):
+    if card_kind(card) == "rakuten" and notes.get("keep_refunds") and not (notes.get("statement") or {}).get("pay_ym"):
         # ページのコピー・スキャンで支払月の見出しが無いとき：1回払いの多くが入る支払月を、そのページの支払月とみなす
         from collections import Counter
         cnt = Counter(first_pay_ym(dict(r, first_pay=None)) for r in recs if pay_count(r) <= 1 and r.get("_range", True))
         if cnt:
-            notes = dict(notes, statement={"pay_ym": cnt.most_common(1)[0][0], "inferred": True})
+            notes = dict(notes, statement=dict(notes.get("statement") or {}, pay_ym=cnt.most_common(1)[0][0], inferred=True))
             for r in recs:                                          # 分割払い：「○回目」から1回目の支払月を出す
                 if pay_count(r) > 1 and not r.get("first_pay") and r.get("k"):
                     r["first_pay"] = _first_from_k(notes["statement"]["pay_ym"], r["k"])
@@ -716,6 +778,14 @@ def plan_import(data, card, file_name, text, reader=None):
         if not r.get("from") and pay_count(r) > 1 and sig(r) in inst_pool:
             r["from"] = inst_pool[sig(r)]["id"]
     kept = {r["from"] for r in add if r.get("from")}
+    if keep_refunds:                                                 # ページの返金が、CSVのキャンセルの明細と同じなら足さない
+        rm = {x["id"] for x in remove}
+        cancels = [x for x in data.txns if x["card"] == card and x.get("pay") == "キャンセル" and x["id"] not in rm]
+        for r in [r for r in add if r["amount"] < 0 and not r.get("from")]:
+            c = next((x for x in cancels if x["amount"] == r["amount"] and _same_shop(x.get("shop_raw") or x["shop"], r["shop_raw"])), None)
+            if c:
+                cancels.remove(c)
+                add.remove(r)
     if pym0:                                                         # ページの1回払いは、そのページの支払月に入る
         for r in add:
             if pay_count(r) <= 1 and not r.get("first_pay"):
@@ -730,7 +800,7 @@ def plan_import(data, card, file_name, text, reader=None):
             "add": add, "dup": dup, "remove": remove, "lost": lost, "carried": carried, "errors": errors, "dropped": dropped,
             "cancel": [dict(c, shop=norm_shop(c["shop_raw"])) for c in notes["cancel"]], "installments": notes["installments"],
             "statement": notes.get("statement"), "adjusted": [dict(a, shop=norm_shop(a["shop_raw"])) for a in notes.get("adjusted", [])],
-            "inst_fix": inst_fix}
+            "inst_fix": inst_fix, "has_adjust": has_adjust}
 
 
 def commit_import(data, plan, at=None):
@@ -1347,7 +1417,7 @@ def _move(arr, i, d):
 
 
 # ── 支払の予定（カレンダー・次回支払） ─────────────────────
-PAY_DAY = {"rakuten": 27, "aeon": 2}
+PAY_DAY = {"rakuten": 27, "rakuten_visa": 27, "aeon": 2}
 
 
 def pay_date(card, ym):
@@ -1370,6 +1440,8 @@ def payments(data):
         e["by_card"][card] = e["by_card"].get(card, 0) + amt
 
     for t in data.txns:
+        if t["card"] not in CARDS:                  # 現金は支払の予定に入れない
+            continue
         bill = t.get("bill") or {}
         n = pay_count(t)
         if bill and n <= 1:                         # CSVの当月請求額がある1回払い：そのまま
@@ -1471,7 +1543,7 @@ def day_level(total):
 
 
 # ── 締め日ごとの集計（ダッシュボードの次回支払） ───────────────
-CLOSING_DAY = {"rakuten": None, "aeon": 10}       # None＝末日締め
+CLOSING_DAY = {"rakuten": None, "rakuten_visa": None, "aeon": 10}       # None＝末日締め
 
 
 def _shift_month(y, m, k):
@@ -1628,7 +1700,7 @@ def month_pay(data, ym, pays=None):
 
 
 # 月間分析で請求額を出す月のずれ（支払月 ＝ 表示する月 ＋ ずれ）。イオンは締め月（支払月の1か月前）に出す
-BILL_VIEW_SHIFT = {"rakuten": 0, "aeon": 1}
+BILL_VIEW_SHIFT = {"rakuten": 0, "rakuten_visa": 0, "aeon": 1}
 
 
 def bills_for_month(data, ym):
@@ -1986,19 +2058,26 @@ def month_plain(data, ym, today):
     p = pct(act, target)
     ref = ref_date(ym, today)
     elapsed = int(ref[8:10]) if ref else 0
+    by_card = {c: 0 for c in CARDS}
+    for t in month_ledger(data, ym):
+        by_card[t["card"]] = by_card.get(t["card"], 0) + t["amount"]
+    if not by_card.get(CASH):
+        by_card.pop(CASH, None)
     return {"target": target, "actual": act, "remain": target - act, "pct": p, "color": band_color(p),
-            "ideal_pct": lag_day(ym, today) / dim(ym) * 100}
+            "ideal_pct": lag_day(ym, today) / dim(ym) * 100, "by_card": by_card, "cmp": month_compare(data, ym, None)}
 
 
 def per_day_left(remain, ym, today):
-    """残りを、今月の残り日数で割った「1日あたり使える額」。締まった月・まだの月は None。
-       明細は DATA_LAG_DAYS 日遅れて入るので、明細は「今日 − 遅れの日数」の日まで入っているとみなし、その次の日から月末までの日数で割る
-       （11/20 なら 11/16 まで入っているとみなし、17日〜30日の14日。11/1〜11/4 は30日）。"""
+    """残りを、今月の残り日数（今日を含む。ヘッダーの「残り○日」と同じ）で割った「1日あたり使える額」。締まった月・まだの月は None。
+       （11/15 なら 15日〜30日の16日）"""
     a, b = month_range(ym)
     if not (a <= today <= b):
         return None
-    days = max(1, dim(ym) - lag_day(ym, today))
+    days = days_left(today)
     return {"days": days, "per_day": js_round(remain / days) if remain > 0 else 0, "over": remain <= 0}
+
+
+PER_DAY_UNITS = ["食費", "消耗品費"]               # 「あと○円/日」を出す科目（ほかは出さない。月間は別に出す）
 
 
 def by_unit(data, txns):
@@ -2127,7 +2206,7 @@ def ai_facts(data, ym, today, max_txns=400):
             "units": units_out, "small_frequent": sorted(small, key=lambda e: -e["sum"]), "same_day_repeats": repeats,
             "high_amount": high, "recurring": recurring, "habits": habits, "notes": notes,
             "transactions": [{"date": t["date"], "shop": t["shop"], "amount": t["amount"], "cat": classify(data, t)["cat"],
-                              "card": CARDS[t["card"]]} for t in txns[:max_txns]], "n_transactions": len(txns)}
+                              "card": CARD_NAMES.get(t["card"], t["card"])} for t in txns[:max_txns]], "n_transactions": len(txns)}
 
 
 def save_ai_report(data, ym, report, facts, at=None, model=""):
@@ -2181,12 +2260,15 @@ def statement_months(data, card, today):
     return sorted(yms, reverse=True)
 
 
-def compare_statement(data, card, pay_ym, recs):
+def compare_statement(data, card, pay_ym, recs, pay_total=None):
     """ページの1回払い（recs）と、アプリの一覧（その支払月の1回払い）を突き合わせる。
        同じ明細の目安は「利用日・店名（検索と同じそろえ方）・金額」。同じ日に同じ店・同じ金額が2件あれば2件として数える。"""
     from collections import Counter
     key = lambda date, shop, amt: (date, _search_norm(norm_shop(shop)), int(amt))
     page = [r for r in recs if pay_count(r) <= 1]
+    page = [dict(r, amount=abs(r["amount"])) if r.get("adjust") and any(           # 金額調整あり：アプリにプラスで入っていればプラスで比べる
+                x["card"] == card and x["date"] == r["date"] and x["amount"] == abs(r["amount"])
+                and _same_shop(x.get("shop_raw") or x["shop"], r["shop_raw"]) for x in data.txns) else r for r in page]
     by_period = card == "aeon"                                       # イオン：ページは支払月をまたぐので、期間で突き合わせる
     if by_period and page:
         p_from, p_to = min(r["date"] for r in page), max(r["date"] for r in page)
@@ -2254,7 +2336,13 @@ def compare_statement(data, card, pay_ym, recs):
                                  "app_first": first_pay_ym(o) if o else None})
         elif k_page and x["k"] != k_page:
             inst_shift.append({"date": r["date"], "shop": r["shop_raw"], "n": n, "k_page": k_page, "k_app": x["k"]})
+    S = statement_rows(data, card, pay_ym) if not by_period else None
+    app_total = S["total"] if S else None
     return {"page_n": len(page), "page_sum": sum(r["amount"] for r in page), "app_n": len(app), "app_sum": sum(t["amount"] for t in app),
+            "pay_total": pay_total, "app_total": app_total,                 # ページの「お支払い予定金額」と、一覧の合計
+            "diff": app_total - pay_total if (pay_total is not None and app_total is not None) else None,
+            "app_inst_sum": S["inst_sum"] if S else None,
+            "page_refund": sum(r["amount"] for r in page if r["amount"] < 0),
             "missing": missing, "extra": extra, "suspects": suspects, "inst_missing": inst_missing, "inst_shift": inst_shift,
             "page_inst_n": 0 if by_period else sum(1 for r in recs if pay_count(r) > 1), "app_inst_n": len(app_inst),
             "by_period": by_period, "from": p_from, "to": p_to,
@@ -2364,12 +2452,13 @@ def print_month_data(data, ym, today):
                       "over": tg > 0 and act > tg, "member_of": u.get("member_of")})
     rows = month_ledger(data, ym)
     flags = set(data.settings.get("flags", []))
-    flagged = [{"date": t["date"], "shop": t.get("shop_raw") or t["shop"], "amount": t["amount"], "card": CARDS[t["card"]],
+    flagged = [{"date": t["date"], "shop": t.get("shop_raw") or t["shop"], "amount": t["amount"], "card": CARD_NAMES.get(t["card"], t["card"]),
                 "memo": data.memos.get(t["id"], "")} for t in sorted(rows, key=lambda t: t["date"]) if t["id"] in flags]
     return {"ym": ym, "from": a, "to": b, "printed": today,
             "total": {"actual": P["actual"], "target": P["target"], "remain": P["remain"], "pct": round(P["pct"]),
                       "per_day": per_day_left(P["remain"], ym, today)},
             "bills": {c: {"amount": bills[c]["amount"] if c in known else None, "pay_date": bills[c]["pay_date"]} for c in CARDS},
+            "card_names": dict(CARDS),
             "bill_total": bill_total, "budget": base_target(data, ym), "verdict": bill_verdict(bill_total, base_target(data, ym)),
             "units": units, "cats": by_unit_targets(data, rows, ym),
             "flagged": flagged[:PRINT_FLAG_MAX], "flagged_more": max(0, len(flagged) - PRINT_FLAG_MAX),
@@ -2386,8 +2475,8 @@ def default_statement_ym(data, card, today):
     return max(yms) if yms else open_ym
 
 
-# ── データの遅れ（明細は4日ほど遅れて入る） ─────────────────────────
-DATA_LAG_DAYS = 4
+# ── データの遅れ（明細は6日ほど遅れて入る） ─────────────────────────
+DATA_LAG_DAYS = 6
 
 
 def lag_day(ym, today, lag=DATA_LAG_DAYS):
@@ -2405,4 +2494,115 @@ NEW_BATCHES = 2                                     # NEW を出す取り込み�
 
 def is_new(data, t):
     """今回か前回の取り込み（確定）で新しく増えた明細（利用日ではない）。取り込み直しで置き換えた明細は、最初の日時のままなので入らない。"""
-    return bool(t.get("imported_at")) and t["imported_at"] in data.settings.get("new_batches", [])
+    return t.get("card") != CASH and bool(t.get("imported_at")) and t["imported_at"] in data.settings.get("new_batches", [])   # 手入力の現金は NEW にしない
+
+
+# ── 現金の手入力（現金タブ） ─────────────────────────────────
+def _cash_txn(data, cid, date, shop, amount, at=None):
+    return {"id": cid, "card": CASH, "date": date, "shop": norm_shop(shop), "shop_raw": shop, "amount": int(amount),
+            "user": "", "pay": "現金", "file": "現金の手入力", "imported_at": at or now_str()}
+
+
+def _check_cash(date, shop, amount):
+    try:
+        to_date(date)
+    except Exception:
+        raise ValueError("利用日が読めません（2026-11-14 のように入れてください）。")
+    if not str(shop or "").strip():
+        raise ValueError("店名を入れてください。")
+    try:
+        a = int(str(amount).replace(",", "").replace("¥", "").replace("円", "").strip())
+    except ValueError:
+        raise ValueError("金額は数字で入れてください。")
+    if a == 0:
+        raise ValueError("金額を入れてください。")
+    return a
+
+
+def add_cash(data, date, shop, cat, amount, include=True, memo="", flag=False, at=None):
+    """現金を1件入れる。include=True なら分析に加える（data.txns）、False なら現金タブだけ（cash_hidden）。戻り値: id"""
+    amount = _check_cash(date, shop, amount)
+    cid = "c%d" % data.seq
+    data.seq += 1
+    shop = str(shop).strip()
+    if include:
+        data.txns.append(_cash_txn(data, cid, date, shop, amount, at))
+        if cat:
+            data.manual[cid] = cat
+        if memo:
+            data.memos[cid] = memo
+    else:
+        data.settings.setdefault("cash_hidden", []).append(
+            {"id": cid, "date": date, "shop": shop, "amount": amount, "cat": cat or UNCAT, "memo": memo or "", "at": at or now_str()})
+    if flag:
+        set_flag(data, cid, True)
+    return cid
+
+
+def _find_cash(data, cid):
+    t = next((x for x in data.txns if x["id"] == cid and x["card"] == CASH), None)
+    if t:
+        return "in", t
+    h = next((x for x in data.settings.get("cash_hidden", []) if x["id"] == cid), None)
+    if h:
+        return "out", h
+    raise ValueError("その現金の明細が見つかりません。")
+
+
+def cash_row(data, cid):
+    where, x = _find_cash(data, cid)
+    if where == "in":
+        return {"id": cid, "date": x["date"], "shop": x["shop_raw"], "amount": x["amount"], "cat": classify(data, x)["cat"],
+                "memo": data.memos.get(cid, ""), "include": True, "flag": cid in data.settings.get("flags", [])}
+    return {"id": cid, "date": x["date"], "shop": x["shop"], "amount": x["amount"], "cat": x.get("cat") or UNCAT,
+            "memo": x.get("memo", ""), "include": False, "flag": cid in data.settings.get("flags", [])}
+
+
+def update_cash(data, cid, **f):
+    """現金の明細を直す。f: date・shop・amount・cat・memo・include・flag（渡したものだけ）。「加える／加えない」も切り替えられる。"""
+    r = cash_row(data, cid)
+    r.update({k: v for k, v in f.items() if v is not None and k in ("date", "shop", "amount", "cat", "memo", "include")})
+    r["amount"] = _check_cash(r["date"], r["shop"], r["amount"])
+    where, x = _find_cash(data, cid)
+    at = x.get("imported_at") if where == "in" else x.get("at")
+    # いったん外して、入れ直す（同じ id のまま）
+    if where == "in":
+        data.txns.remove(x)
+    else:
+        data.settings["cash_hidden"].remove(x)
+    data.manual.pop(cid, None)
+    data.memos.pop(cid, None)
+    if r["include"]:
+        data.txns.append(_cash_txn(data, cid, r["date"], str(r["shop"]).strip(), r["amount"], at))
+        if r["cat"] and r["cat"] != UNCAT:
+            data.manual[cid] = r["cat"]
+        if r["memo"]:
+            data.memos[cid] = r["memo"]
+    else:
+        data.settings.setdefault("cash_hidden", []).append({"id": cid, "date": r["date"], "shop": str(r["shop"]).strip(), "amount": r["amount"],
+                                                           "cat": r["cat"] or UNCAT, "memo": r["memo"] or "", "at": at or now_str()})
+    if f.get("flag") is not None:
+        set_flag(data, cid, bool(f["flag"]))
+    return cash_row(data, cid)
+
+
+def delete_cash(data, cid):
+    where, x = _find_cash(data, cid)
+    if where == "in":
+        data.txns.remove(x)
+    else:
+        data.settings["cash_hidden"].remove(x)
+    data.manual.pop(cid, None)
+    data.memos.pop(cid, None)
+    set_flag(data, cid, False)
+    return x
+
+
+def cash_list(data, ym):
+    """その月の現金（分析に加えるもの・加えないもの）。利用日の新しい順。"""
+    a, b = month_range(ym)
+    ids = [x["id"] for x in data.txns if x["card"] == CASH and a <= x["date"] <= b] + \
+          [x["id"] for x in data.settings.get("cash_hidden", []) if a <= x["date"] <= b]
+    rows = sorted((cash_row(data, i) for i in ids), key=lambda r: (r["date"], r["id"]), reverse=True)
+    return {"rows": rows, "n": len(rows), "sum": sum(r["amount"] for r in rows),
+            "in_sum": sum(r["amount"] for r in rows if r["include"]), "out_sum": sum(r["amount"] for r in rows if not r["include"])}

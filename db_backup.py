@@ -1,8 +1,12 @@
 # -*- coding: utf-8 -*-
 # =============================================
 # db_backup.py
-# 更新日: 2026-11-06
+# 更新日: 2026-11-20
 # 変更履歴:
+#   2026-11-20 v0.4 アプリを起動したときに動かす run_on_startup()：今日まだ成功していなければ、少し待ってから（Google ドライブの
+#                   準備を待つ）バックアップする。保存先のドライブが無ければ、5分おきに6回までやり直す。1日1回だけ成功すればよい。
+#   2026-11-20 v0.3 どこで止まっても「バックアップ失敗（理由）」を残す（保存先の G: ドライブが無い・config.env が読めない など、
+#                   これまでは何も残さずに止まり、画面には前回の成功の日時が出たままだった）。動いた記録を backup\backup_log.txt に足す。
 #   2026-11-06 v0.2 ファイルの大きさをバイト数（size_bytes）でも記録する（1MB未満を「0.0MB」ではなく KB で出すため）。
 #   2026-10-25 v0.1 新規作成。DB「card_management」を pg_dump で保存し、結果を backup_status.json に書く
 #                   （monitor14 の db_backup_gdrive.py と同じ考え方。画面のタブの行の右端「バックアップ更新」に出る）。
@@ -53,11 +57,45 @@ def size_text(n):
     return "%dMB" % round(mb) if mb >= 10 else "%.1fMB" % mb
 
 
+LOG_FILE = os.path.join(APP_DIR, "backup", "backup_log.txt")
+
+
+def log(msg):
+    try:
+        os.makedirs(os.path.dirname(LOG_FILE), exist_ok=True)
+        with open(LOG_FILE, "a", encoding="utf-8") as f:
+            f.write("%s %s\n" % (datetime.now().strftime("%Y-%m-%d %H:%M:%S"), msg))
+    except OSError:
+        pass
+
+
+def main():
+    """どこで止まっても、失敗の理由を backup_status.json と backup_log.txt に残す。"""
+    log("開始")
+    try:
+        rc = run()
+    except Exception as e:
+        rc = 1
+        write_status(False, error="%s: %s" % (type(e).__name__, e))
+    st = {}
+    try:
+        with open(STATUS_FILE, encoding="utf-8") as f:
+            st = json.load(f)
+    except Exception:
+        pass
+    log("成功 %s" % st.get("file") if rc == 0 else "失敗 %s" % st.get("error"))
+    return rc
+
+
 def run():
     env = read_config_env()
     cfg = CARD_DB_CONFIG
     out_dir = env.get("BACKUP_DIR") or os.path.join(APP_DIR, "backup")
     keep = int(env.get("BACKUP_KEEP", "14") or 14)
+    drive = os.path.splitdrive(out_dir)[0]
+    if drive and not os.path.exists(drive + os.sep):
+        write_status(False, error="保存先のドライブ %s が見つかりません（Google ドライブのアプリが起動していないかもしれません）" % drive)
+        return 1
     os.makedirs(out_dir, exist_ok=True)
     name = "card_management_%s.dump" % datetime.now().strftime("%Y%m%d_%H%M")
     path = os.path.join(out_dir, name)
@@ -86,5 +124,34 @@ def run():
     return 0
 
 
+def done_today():
+    """今日すでにバックアップに成功しているか。"""
+    try:
+        with open(STATUS_FILE, encoding="utf-8") as f:
+            st = json.load(f)
+        return bool(st.get("success")) and str(st.get("timestamp", ""))[:10] == datetime.now().strftime("%Y-%m-%d")
+    except Exception:
+        return False
+
+
+def run_on_startup(first_wait=120, retries=6, interval=300, sleep=None):
+    """アプリを起動したときに裏側で呼ぶ。今日まだ成功していなければ、first_wait 秒待ってからバックアップする。
+       保存先のドライブ（Google ドライブ）がまだ無いなど失敗したら、interval 秒おきに retries 回までやり直す。"""
+    import time
+    sleep = sleep or time.sleep
+    if done_today():
+        log("起動時：今日はもう成功しているので、しない")
+        return 0
+    sleep(first_wait)
+    for i in range(retries):
+        if done_today():
+            return 0
+        if main() == 0:
+            return 0
+        if i < retries - 1:
+            sleep(interval)
+    return 1
+
+
 if __name__ == "__main__":
-    sys.exit(run())
+    sys.exit(main())

@@ -1,10 +1,14 @@
 # -*- coding: utf-8 -*-
 # =============================================
 # tests/test_card_logic.py
-# 更新日: 2026-11-04
+# 更新日: 2026-11-14
 # 変更履歴:
 #   2026-10-10 v0.1 新規作成。仕様書 v0.3「12. テストの基準値」を R1.csv・ion.csv で確かめる。
 #   2026-10-17 v3.9 店名の検索で横棒の文字の違いを同じに扱うことと、期間での絞り込みを追加。
+#   2026-11-14 v7.0 現金の手入力（add_cash・update_cash・delete_cash・cash_list）を追加。
+#   2026-11-10 v6.9 データの遅れを6日に：理想ラインと「あと○円/日」の期待値を直した。
+#   2026-11-06 v6.8 楽天VISA（rakuten_visa）を加えた：期待値を直し、VISAの取込・置き換え・請求書PDFのテストを追加。
+#   2026-11-04 v6.7 分割払いの月々の支払額は、その請求のご利用月（支払月の1か月前）に数える：期待値を直し、テストを追加。
 #   2026-11-04 v6.6 締めのあとのご利用を前の支払月に入れない（rule_pay_ym・fp_fix_v1）を追加。
 #   2026-11-03 v6.5 理想ラインの4日遅れ（lag_day・per_day_left）、NEW（is_new）、取り込み直しで最初の取込日時を引き継ぐことを追加。
 #   2026-11-01 v6.4 印刷のクレジットAI分析表（print_report.ai_html）を追加。
@@ -297,7 +301,7 @@ class TestDaily(unittest.TestCase):
 
     def test_month_used(self):
         m = L.month_used(self.d, "2026-10")
-        self.assertEqual((m["sum"], m["n"], m["by_card"]), (64880, 17, {"rakuten": 52169, "aeon": 12711}))
+        self.assertEqual((m["sum"], m["n"], m["by_card"]), (64880, 17, {"rakuten": 52169, "rakuten_visa": 0, "aeon": 12711}))
 
 
 class TestCategoriesAdded(unittest.TestCase):
@@ -686,7 +690,7 @@ class TestBillPdf(unittest.TestCase):
         L.set_billing_history(d, "rakuten", [{"ym": "2026-10", "amount": 361869}], src="pdf")
         L.set_billing_history(d, "aeon", [self.read("aeon_statement_202610.pdf")], src="pdf")
         mp = L.month_pay(d, "2026-10")
-        self.assertEqual((mp["total"], mp["src"]), (361869 + 29003, {"rakuten": "pdf", "aeon": "pdf"}))
+        self.assertEqual((mp["total"], mp["src"]), (361869 + 29003, {"rakuten": "pdf", "rakuten_visa": "calc", "aeon": "pdf"}))   # VISAは明細なし
 
     def test_statements(self):
         d = fresh()
@@ -949,7 +953,7 @@ class TestBudgetV2(unittest.TestCase):
         self.assertEqual(o[i:i + 4], ["ドラッグストア", "Amazon", "日用品", "事業経費"])   # 共同枠は続けて
         self.assertIsNone(L.group_of(d, "保険"))
         x = L.per_day_left(87030, "2026-10", "2026-10-17")
-        self.assertEqual((x["days"], x["per_day"]), (18, 4835))                         # 4日遅れ：10/13まで入っているとみなし、14日〜31日の18日
+        self.assertEqual((x["days"], x["per_day"]), (20, 4352))                         # 6日遅れ：10/11まで入っているとみなし、12日〜31日の20日
         self.assertEqual(L.per_day_left(-100, "2026-10", "2026-10-31")["over"], True)
         self.assertIsNone(L.per_day_left(1000, "2026-09", "2026-10-17"))                 # 締まった月は出さない
         for c, n in (("rakuten", "R1.csv"), ("aeon", "ion.csv")):
@@ -1092,8 +1096,8 @@ class TestMonthLedger(unittest.TestCase):
         rows = L.month_ledger(d, "2026-10")
         self.assertEqual(sum(t["amount"] for t in rows), L.month_plain(d, "2026-10", "2026-10-23")["actual"])   # 月間分析と一致
         splits = sorted((t["split"]["k"], t["split"]["n"], t["amount"]) for t in rows if t.get("split"))
-        self.assertEqual(splits, [(4, 5, 2647), (14, 15, 4939), (14, 18, 2178)])
-        self.assertTrue(all(t["date"] == "2026-10-27" for t in rows if t.get("split")))   # 楽天の支払日
+        self.assertEqual(splits, [(5, 5, 2647), (15, 15, 4939), (15, 18, 2178)])        # 10月のご利用＝11/27払いの回
+        self.assertTrue(all(t["pay_date"] == "2026-11-27" for t in rows if t.get("split")))   # 楽天の支払日
 
 
 class TestStatementRows(unittest.TestCase):
@@ -1367,9 +1371,10 @@ class TestPrintMonth(unittest.TestCase):
 
 class TestLagAndNew(unittest.TestCase):
     def test_lag(self):
-        self.assertEqual([L.lag_day("2026-11", x) for x in ("2026-11-01", "2026-11-04", "2026-11-05", "2026-11-20")], [0, 0, 1, 16])
+        self.assertEqual(L.DATA_LAG_DAYS, 6)
+        self.assertEqual([L.lag_day("2026-11", x) for x in ("2026-11-01", "2026-11-06", "2026-11-07", "2026-11-20")], [0, 0, 1, 14])
         self.assertEqual((L.lag_day("2026-10", "2026-11-03"), L.lag_day("2026-12", "2026-11-03")), (31, 0))
-        self.assertEqual([L.per_day_left(30000, "2026-11", x)["days"] for x in ("2026-11-02", "2026-11-20", "2026-11-30")], [30, 14, 4])
+        self.assertEqual([L.per_day_left(30000, "2026-11", x)["days"] for x in ("2026-11-02", "2026-11-20", "2026-11-30")], [30, 16, 6])
         d = L.CardData().ensure()
         self.assertEqual(L.month_plain(d, "2026-11", "2026-11-03")["ideal_pct"], 0)
 
@@ -1394,6 +1399,73 @@ class TestLagAndNew(unittest.TestCase):
         d = L.CardData().ensure()
         d.txns.append({"id": "x", "card": "rakuten", "date": "2026-10-02", "shop": "ダイエー", "amount": 100, "imported_at": "2026-11-02 10:00"})
         self.assertFalse(L.is_new(d, d.txns[0]))                                                   # この版より前の取り込みは NEW にしない
+
+
+class TestCash(unittest.TestCase):
+    def test_cash_in_and_out(self):
+        d = L.CardData().ensure()
+        a = L.add_cash(d, "2026-11-10", "八百屋", "食費", "1,200", include=True, memo="野菜")
+        b = L.add_cash(d, "2026-11-11", "おさいせん", "交際費", 500, include=False)
+        self.assertEqual(L.actual(d, *L.month_range("2026-11")), 1200)                  # 加えないものは分析に入らない
+        self.assertEqual(L.classify(d, next(t for t in d.txns if t["id"] == a))["cat"], "食費")
+        self.assertEqual(L.payments(d), {})                                              # 支払の予定には入らない
+        c = L.cash_list(d, "2026-11")
+        self.assertEqual((c["n"], c["sum"], c["in_sum"], c["out_sum"]), (2, 1700, 1200, 500))
+        self.assertEqual([r["id"] for r in c["rows"]], [b, a])                           # 新しい順
+        L.update_cash(d, b, include=True)                                                # 加えるに切り替え
+        self.assertEqual(L.actual(d, *L.month_range("2026-11")), 1700)
+        L.update_cash(d, a, include=False, amount=1300)
+        self.assertEqual((L.actual(d, *L.month_range("2026-11")), L.cash_row(d, a)["memo"], L.cash_row(d, a)["cat"]), (500, "野菜", "食費"))
+        L.delete_cash(d, a)
+        self.assertEqual(L.cash_list(d, "2026-11")["n"], 1)
+        with self.assertRaises(ValueError):
+            L.add_cash(d, "2026-11-12", "", "食費", 100)
+
+    def test_import_keeps_cash(self):
+        d = L.CardData().ensure()
+        L.add_cash(d, "2026-10-15", "八百屋", "食費", 800)
+        with open(os.path.join(HERE, "enavi_web_copy_202611_full.txt"), encoding="utf-8") as f:
+            L.commit_import(d, L.plan_import(d, "rakuten", "copy", f.read(), reader=csv_loader.read_enavi_web))
+        self.assertEqual(len([t for t in d.txns if t["card"] == "cash"]), 1)              # カードの取込で現金は消えない
+
+
+class TestRakutenVisa(unittest.TestCase):
+    def test_visa_separate_from_jcb(self):
+        d = L.CardData().ensure()
+        with open(os.path.join(HERE, "enavi_web_copy_202611_full.txt"), encoding="utf-8") as f:
+            jcb = f.read()
+        L.commit_import(d, L.plan_import(d, "rakuten", "copy", jcb, reader=csv_loader.read_enavi_web))
+        n_jcb = len([t for t in d.txns if t["card"] == "rakuten"])
+        visa = "2026年11月27日お支払い分\n\n2026/10/20\nVISA国内利用　スーパーテスト\n本人\n1回払い\n¥ 3,000\n支払金額を変更する\n\n\n\n2026/10/05\nVISA国内利用　カフェテスト\n本人\n1回払い\n¥ 800\n支払金額を変更する\n"
+        p = L.plan_import(d, "rakuten_visa", "copy", visa, reader=csv_loader.read_enavi_web)
+        self.assertEqual((p["ok"], len(p["add"]), len(p.get("dropped", []))), (True, 2, 0))     # JCBの明細は外れない
+        L.commit_import(d, p)
+        self.assertEqual(len([t for t in d.txns if t["card"] == "rakuten"]), n_jcb)
+        S = L.statement_rows(d, "rakuten_visa", "2026-11")
+        self.assertEqual((len(S["one"]), S["total"]), (2, 3800))
+        self.assertEqual(L.statement_rows(d, "rakuten", "2026-11")["one_sum"], 145627)        # JCBはそのまま
+        self.assertEqual(L.first_pay_ym({"card": "rakuten_visa", "date": "2026-11-03"}), "2026-12")   # 末日締め・翌月払い
+        self.assertEqual(L.pay_date("rakuten_visa", "2026-12"), "2026-12-28")
+        self.assertEqual(L.CARDS, {"rakuten": "楽天JCB", "rakuten_visa": "楽天VISA", "aeon": "イオン"})
+
+    def test_visa_csv_accepted(self):
+        d = L.CardData().ensure()
+        p = L.plan_import(d, "rakuten_visa", "enavi202609.csv", csv_loader.read_text(os.path.join(HERE, "enavi202609.csv")))
+        self.assertTrue(p["ok"])                                                            # e-NAVIのCSVをVISAの枠に入れられる
+        p = L.plan_import(d, "rakuten_visa", "ion.csv", csv_loader.read_text(os.path.join(HERE, "ion.csv")))
+        self.assertFalse(p["ok"])                                                           # イオンのCSVは入れられない
+
+
+class TestInstallmentUsageMonth(unittest.TestCase):
+    def test_parts_in_usage_month(self):
+        d = L.CardData().ensure()
+        L.commit_import(d, L.plan_import(d, "rakuten", "enavi202609.csv", csv_loader.read_text(os.path.join(HERE, "enavi202609.csv"))))
+        oct_ = [(t["split"]["n"], t["split"]["k"]) for t in L.month_ledger(d, "2026-10") if t.get("split")]
+        nov = [(t["split"]["n"], t["split"]["k"], t["pay_date"]) for t in L.month_ledger(d, "2026-11") if t.get("split")]
+        self.assertEqual(sorted(oct_), [(5, 5), (15, 15), (18, 15)])                       # 11/27払いの回は10月
+        self.assertEqual(nov, [(18, 16, "2026-12-28")])                                     # 11月は18回払いの16回目だけ（12/27は日曜→28日）
+        S = L.statement_rows(d, "rakuten", "2026-11")                                       # 取込タブは支払月のまま
+        self.assertEqual(sorted((x["n"], x["k"]) for x in S["inst"]), [(5, 5), (15, 15), (18, 15)])
 
 
 class TestPayMonthNotBeforeRule(unittest.TestCase):
@@ -1473,14 +1545,15 @@ class TestInstallment(unittest.TestCase):
         d = L.CardData().ensure()
         d.txns.append({"id": "x", "card": "aeon", "date": "2026-09-15", "shop": "TEST",
                        "amount": 30001, "pay": "3回", "user": "本人"})
-        got = [(t["date"], t["amount"]) for t in L.ledger(d)]
-        self.assertEqual(got, [("2026-11-02", 10001), ("2026-12-02", 10000), ("2027-01-02", 10000)])
+        got = [(t["pay_date"], t["amount"]) for t in L.ledger(d)]                   # 支払日
+        self.assertEqual(got, [("2026-11-02", 10001), ("2026-12-02", 10000), ("2027-01-04", 10000)])   # 1/2は土曜なので月曜
+        self.assertEqual([t["date"] for t in L.ledger(d)], ["2026-10-02", "2026-11-02", "2026-12-02"])   # 数える月は支払月の1か月前
 
     def test_aeon_before_closing(self):
         d = L.CardData().ensure()
         d.txns.append({"id": "y", "card": "aeon", "date": "2026-09-10", "shop": "TEST",
                        "amount": 2000, "pay": "2回", "user": "本人"})
-        self.assertEqual([t["date"] for t in L.ledger(d)], ["2026-10-02", "2026-11-02"])
+        self.assertEqual([t["pay_date"] for t in L.ledger(d)], ["2026-10-02", "2026-11-02"])
 
 
 class TestBar(unittest.TestCase):

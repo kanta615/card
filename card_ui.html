@@ -2,8 +2,19 @@
 <!--
 =============================================
 card_ui.html
-更新日: 2026-11-06
+更新日: 2026-11-17
 変更履歴:
+  2026-11-17 v8.2 月間のブロックの並び：1行目に ％・先月昨年・利用／目標（左）と残り（右）、2行目にカードごとの利用額（左）と あと○円/日（右）、その下に今日の日数と理想ライン。
+  2026-11-17 v8.1 月間分析の「月間」：％の右に先月・昨年、「あと○円/日」の行の右にカードごとの利用額（楽天JCB・楽天VISA・イオン）。
+  2026-11-15 v8.0 ページと照合：ページの「お支払い予定金額」と一覧の合計を比べ、「同額です」か「−320円 合致しませんでした」を出す（内訳つき）。返金はマイナスで出す。
+  2026-11-14 v7.9 取込の「コピペ」を「ペースト」に。取込と明細の間に「現金」タブ（上：手入力、下：月ごとの一覧。「分析に加える」を
+                  選んだ現金だけが明細・カレンダー・分析・ルール・印刷の対象。「加えない」は現金タブでだけ見られる）。現金の印は緑。
+  2026-11-10 v7.8 理想ラインの遅れを6日に（説明の文は、アプリが計算した日数をそのまま出す）。
+  2026-11-09 v7.7 見分けやすく：楽天JCBの印を明るい灰色に、イオンの印を濃い青の塗りつぶし（白い文字）に。年間分析のグラフも同じ。
+  2026-11-09 v7.6 カードの色を 楽天JCB＝グレー・楽天VISA＝赤・イオン＝ネイビー に（年間分析のグラフも同じ色）。取込の読込枠の見出しを
+                  2行に（1行目：カード名、2行目：スキャン・コピペ・説明）。「前回の取込」「取込済みの利用日」の（…）を外した。
+  2026-11-06 v7.5 カードを3枚に（楽天JCB・楽天VISA・イオン）。取込の読込枠・一覧、明細・ルール・グラフの絞り込み、月間分析の請求額と
+                  請求書PDFの枠、締め期間の表、年間分析の請求額のグラフに楽天VISAを加えた。楽天VISAの色は青。
   2026-11-06 v7.4 見出しを「Card Management　Ver.2」に。
   2026-11-04 v7.3 明細・ルールの分割払いの行に、支払日（12/28払い など）を添える（月々の支払額は、その請求のご利用月に数えるようにしたため）。
   2026-11-03 v7.2 自動で先月に切り替えたあと、今月のご利用が取り込まれたら、明細タブ・ルールタブを開いたときに今月へ戻す（取込の確定でも戻す）。
@@ -150,7 +161,7 @@ card_ui.html
   --bg:#EEF3F9; --panel:#FFFFFF; --panel2:#F6F9FD; --ink:#12233B; --sub:#4E6688; --line:#D3DEEC;
   --track:#E1E9F4; --accent:#1F63D6; --accentInk:#FFFFFF; --warnBg:#FFF4D6; --warnInk:#7A5200;
   --errBg:#FDE8E8; --errInk:#9B1C1C; --okBg:#E3F6EC; --okInk:#11603A;
-  --rak:#BF1E2E; --rakBg:#FBE5E7; --aeon:#7A2E8E; --aeonBg:#F3E6F7;
+  --rak:#7A8088; --rakBg:#F6F7F8; --aeon:#FFFFFF; --aeonBg:#1F4FB0; --aeonLine:#1F4FB0; --visa:#BF1E2E; --visaBg:#FBE5E7;   /* 楽天JCB＝明るいグレー・楽天VISA＝赤・イオン＝濃い青（白文字） */
   --forbid:#9A9DA3; --forbidLine:#6F7379;
   box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
   color-scheme:light;
@@ -159,7 +170,7 @@ card_ui.html
   --bg:#0D1828; --panel:#13233A; --panel2:#182B46; --ink:#E6EEF9; --sub:#93A9C8; --line:#24395A;
   --track:#1D3150; --accent:#5B95F2; --accentInk:#0D1828; --warnBg:#3A2E10; --warnInk:#F5D58A;
   --errBg:#3B1A1D; --errInk:#F7B3B3; --okBg:#123426; --okInk:#9BE3BE;
-  --rak:#FF7A86; --rakBg:#3A1C22; --aeon:#D9A2EA; --aeonBg:#2E1D38;
+  --rak:#D5D9DE; --rakBg:#3A3E44; --aeon:#FFFFFF; --aeonBg:#2F5FC4; --aeonLine:#5C86DA; --visa:#FF7A86; --visaBg:#3A1C22;
   --forbid:#8E9298; --forbidLine:#C4C7CC; color-scheme:dark; }
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box}
@@ -212,7 +223,9 @@ tr.cur td{background:var(--panel2)}
 .neg{color:var(--errInk);font-weight:500}
 .tag{display:inline-block;font-size:12px;font-weight:700;border-radius:5px;padding:0 7px;line-height:20px;white-space:nowrap}
 .tag.rak{color:var(--rak);background:var(--rakBg);border:1px solid var(--rak)}
-.tag.aeon{color:var(--aeon);background:var(--aeonBg);border:1px solid var(--aeon)}
+.tag.aeon{color:var(--aeon);background:var(--aeonBg);border:1px solid var(--aeonLine)}
+.tag.visa{color:var(--visa);background:var(--visaBg);border:1px solid var(--visa)}
+.tag.cash{color:#1E7A4C;background:#E3F5EA;border:1px solid #2E9B61}
 .tag.imp{color:var(--warnInk);background:var(--warnBg);border:1px solid var(--warnInk)}
 .tag.plan{color:var(--sub);border:1px dashed var(--sub)}
 .tag.rest{color:var(--okInk);background:var(--okBg)}
@@ -222,7 +235,7 @@ tr.cur td{background:var(--panel2)}
 .cardsum .v{font-size:20px;font-weight:700}
 .scroll{overflow-x:auto}
 /* import */
-.panes{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.panes{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
 .pane h2{display:flex;align-items:center;gap:8px}
 .drop{display:block;border:2px dashed var(--line);border-radius:10px;padding:22px 12px;text-align:center;background:var(--panel2);cursor:pointer;transition:border-color .15s,background .15s}
 .drop.on{border-color:var(--accent);background:var(--track)}
@@ -387,7 +400,7 @@ div.catrow:hover{background:none}
 .yc-stack{position:relative;width:70%;display:flex;flex-direction:column-reverse;border-radius:4px 4px 0 0;overflow:hidden;min-height:0}
 .yc-stack i{display:block;width:100%}
 .yc-in{position:absolute;top:6px;left:0;right:0;text-align:center;font-size:11px;font-weight:700;color:#fff}
-.yc-rak{background:#A4D65E} .yc-aeon{background:var(--aeon)}
+.yc-rak{background:#C3C8CE} .yc-visa{background:#D9454F} .yc-aeon{background:#1F4FB0}
 .yc-m{font-size:12px;color:var(--sub);margin-top:4px}
 .yc-budget{position:absolute;left:0;right:0;border-top:2px dashed var(--ink);z-index:2}
 .yc-budget span{position:absolute;left:0;top:-18px;font-size:11px;background:var(--panel);padding:0 4px;color:var(--ink)}
@@ -457,6 +470,13 @@ div.catrow:hover{background:none}
 .perday{margin-left:auto;font-size:14px;white-space:nowrap}
 .perday b{font-size:18px}
 .wblock .remain .perday, #mRemain .perday{display:block;margin-left:0;text-align:right;font-size:13px;font-weight:400}
+.mhead1{flex-wrap:nowrap}
+.mhead1 .remain{margin-left:auto;text-align:right}
+.mhead2{display:flex;justify-content:space-between;align-items:center;gap:8px 16px;flex-wrap:wrap;margin-top:4px}   /* 左：カード、右：あと○円/日 */
+.mhead2 .mcards{display:flex;align-items:center;gap:4px 14px;font-size:13px;flex-wrap:wrap}
+.mhead2 .mcard{white-space:nowrap} .mhead2 .mcard b{margin-left:5px}
+.mhead2 .perday{margin-left:auto;font-size:13px;white-space:nowrap}
+.mhead3{margin-top:2px}
 #mRemain{margin-left:auto}
 .wblock .remain .perday b, #mRemain .perday b{font-size:15px}
 .grptag{font-size:11px;font-weight:400;color:var(--sub);margin-left:6px}
@@ -498,6 +518,11 @@ tr.splitrow .shopcell .sub{font-size:11px}
 .stsum{margin:4px 0 8px;font-size:14px} .stsum .sttotal{font-size:22px}
 #txTable tr.stinst td{background:var(--panel2)}
 .panehint{font-size:12px;font-weight:400;color:var(--sub);margin-left:8px}
+.pane h2.paneh{display:flex;flex-direction:column;align-items:flex-start;gap:6px}   /* 1行目：カード名、2行目：スキャン・コピペ・説明 */
+.pane h2.paneh .panettl{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.pane h2.paneh .panebtns{display:flex;align-items:center;gap:4px;flex-wrap:wrap;font-size:14px}
+.pane h2.paneh .panebtns .btn{white-space:nowrap;margin:0}
+.pane h2.paneh .panebtns .panehint{margin-left:6px;white-space:nowrap}
 .catlegend{display:flex;gap:16px;font-size:12px;color:var(--sub);margin:0 0 6px}
 .catlegend .lg-tgt{display:inline-block;width:2px;height:12px;background:var(--ink);vertical-align:-2px;margin-right:5px}
 .cbar{position:relative}
@@ -554,6 +579,12 @@ tr.splitrow .shopcell .sub{font-size:11px}
 .printitem{display:flex;justify-content:space-between;align-items:center;gap:12px;border:1px solid var(--line);border-radius:8px;padding:12px 16px;background:var(--panel2);margin-bottom:8px}
 .printitem .pt{font-size:16px;margin-right:12px} .printitem .pp{font-size:14px;color:var(--sub)}
 .footnav{margin-top:14px}
+.paycheck{margin-top:8px;padding:6px 10px;border-radius:6px;font-size:13px}
+.paycheck.same{background:#E3F5EA;color:#1E7A4C} .paycheck.diff{background:#FDE2E3;color:#B4232A}
+.paycheck .sub{display:block;color:var(--sub);margin-top:2px}
+.cashin input:not([type=checkbox]),.cashin select,#cashTable select,#cashTable input.cMemoIn{font:inherit;font-size:13px;padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:var(--panel2);color:var(--ink)}
+.cashin #cShop{width:12em} .cashin #cMemo{width:10em}
+#cashTable tr.cashout td{color:var(--sub);background:var(--panel2)}
 .idealLabel.left{transform:none}
 .newtag{display:inline-block;margin-left:6px;padding:0 5px;border-radius:4px;background:#F28C28;color:#fff;font-size:10.5px;font-weight:700;line-height:16px;vertical-align:1px;letter-spacing:.3px}
 .subtabs{display:flex;gap:4px;border-bottom:2px solid var(--line);margin:0 0 10px}
@@ -581,6 +612,7 @@ tr.splitrow .shopcell .sub{font-size:11px}
   <nav class="tabs" role="tablist" id="tabs">
     <button role="tab" data-tab="dash" aria-selected="true">ダッシュボード</button>
     <button role="tab" data-tab="imp" aria-selected="false">取込</button>
+    <button role="tab" data-tab="cash" aria-selected="false">現金</button>
     <button role="tab" data-tab="list" aria-selected="false">明細</button>
     <button role="tab" data-tab="cal" aria-selected="false">カレンダー</button>
     <button role="tab" data-tab="month" aria-selected="false">月間分析</button>
@@ -651,12 +683,18 @@ tr.splitrow .shopcell .sub{font-size:11px}
         <div class="mabills">
           <span class="mabill mabill-total" id="maBillTotal"></span>
           <span class="mabill" id="maBillRak"></span>
+          <span class="mabill" id="maBillVisa"></span>
           <span class="mabill" id="maBillAeon"></span>
         </div>
         <div class="pdfdrops">
           <label class="pdfdrop" id="pdfDrop" data-card="rakuten" tabindex="0">
             <input type="file" accept=".pdf,application/pdf" multiple class="hidden" id="pdfIn">
-            <b><span class="tag rak">楽天</span> 請求書PDF</b>
+            <b><span class="tag rak">楽天JCB</span> 請求書PDF</b>
+            <span class="sub">ここにドロップ／クリック</span>
+          </label>
+          <label class="pdfdrop" id="pdfDropVisa" data-card="rakuten_visa" tabindex="0">
+            <input type="file" accept=".pdf,application/pdf" multiple class="hidden" id="pdfInVisa">
+            <b><span class="tag visa">楽天VISA</span> 請求書PDF</b>
             <span class="sub">ここにドロップ／クリック</span>
           </label>
           <label class="pdfdrop" id="pdfDropAeon" data-card="aeon" tabindex="0">
@@ -677,7 +715,9 @@ tr.splitrow .shopcell .sub{font-size:11px}
     <div class="panel wblock" id="monthTotal">
       <div class="bh"><h2 style="margin:0">月間</h2>
         <label class="tgt">月間目標 <input type="number" min="0" step="1000" id="maTotalIn"> 円 <button class="btn small" id="maTotalSave">保存</button></label></div>
-      <div class="barhead"><span class="pct" id="mPct"></span><span class="nums" id="mNums"></span><span class="mstate" id="mState"></span><span class="remain" id="mRemain"></span></div>
+      <div class="barhead mhead1"><span class="pct" id="mPct"></span><span class="cmp" id="mCmp"></span><span class="nums" id="mNums"></span><span class="remain" id="mRemain"></span></div>
+      <div class="mhead2"><span class="mcards" id="mCards"></span><span class="perday" id="mPerDay"></span></div>
+      <div class="mhead3"><span class="mstate" id="mState"></span></div>
       <div class="mainbar"><div class="bar" id="mBar"></div><div class="ticks" id="mTicks"></div></div>
     </div>
     <div id="monthBlocks"></div>
@@ -688,7 +728,8 @@ tr.splitrow .shopcell .sub{font-size:11px}
       </div>
       <div class="filter" id="chartFilter">
         <button aria-pressed="true" data-f="all">すべて</button>
-        <button aria-pressed="false" data-f="rakuten">楽天</button>
+        <button aria-pressed="false" data-f="rakuten">楽天JCB</button>
+        <button aria-pressed="false" data-f="rakuten_visa">楽天VISA</button>
         <button aria-pressed="false" data-f="aeon">イオン</button>
       </div>
       <div class="catlegend" id="catLegend"></div>
@@ -807,7 +848,8 @@ tr.splitrow .shopcell .sub{font-size:11px}
       <p class="sub" style="margin:0 0 8px">「イレギュラー処理」は、Amazonのように中身が毎回違う店に使います。変更した明細には「手動」の印が付き、ルールより優先されます。「解除」でルールの区分に戻ります。</p>
       <div class="filter" id="ruleFilter">
         <button aria-pressed="true" data-f="all">すべて</button>
-        <button aria-pressed="false" data-f="rakuten">楽天</button>
+        <button aria-pressed="false" data-f="rakuten">楽天JCB</button>
+        <button aria-pressed="false" data-f="rakuten_visa">楽天VISA</button>
         <button aria-pressed="false" data-f="aeon">イオン</button>
       </div>
       <div class="scroll"><table class="grp" id="ruleGrp"><thead><tr><th>科目／利用日</th><th>カード</th><th>店名</th><th>区分</th><th class="num">金額</th><th style="width:26%">メモ</th></tr></thead><tbody></tbody></table></div>
@@ -849,7 +891,7 @@ tr.splitrow .shopcell .sub{font-size:11px}
       <div class="yc-head"><h2 style="margin:0" id="yChartTitle">月別の利用額</h2>
         <div class="yc-tog" id="yChartTog"><button data-v="use">利用額</button><button data-v="pay">引き落とし額</button></div></div>
       <div class="yc-wrap" id="yChart"></div>
-      <div class="yc-leg"><span><i style="background:#A4D65E"></i>楽天</span><span><i style="background:var(--aeon)"></i>イオン</span><span>点線：全体の予算</span><span>右上の切替で「引き落とし額」（口座から落ちる月）に変わります</span></div>
+      <div class="yc-leg"><span><i style="background:#C3C8CE"></i>楽天JCB</span><span><i style="background:#D9454F"></i>楽天VISA</span><span><i style="background:#1F4FB0"></i>イオン</span><span>点線：全体の予算</span><span>右上の切替で「引き落とし額」（口座から落ちる月）に変わります</span></div>
     </div>
     <div class="panel"><h2>科目別の推移</h2>
       <div class="sm-ms"><div></div><div><span>1月</span><span>2月</span><span>3月</span><span>4月</span><span>5月</span><span>6月</span><span>7月</span><span>8月</span><span>9月</span><span>10月</span><span>11月</span><span>12月</span></div><div style="text-align:right">年計</div></div>
@@ -882,6 +924,31 @@ tr.splitrow .shopcell .sub{font-size:11px}
   </section>
 
   <!-- 明細 -->
+  <!-- 現金（手入力） -->
+  <section id="tab-cash" class="hidden">
+    <div class="panel">
+      <h2 style="margin:0 0 4px">現金の入力</h2>
+      <p class="sub" style="margin:0 0 10px">現金で払ったものを手で入れます。「分析に加える」を選んだものだけが、明細・カレンダー・月間分析・年間分析・過去比較・AI分析・ルール・印刷の対象になります。「加えない」を選んだものは、この現金タブでだけ見られます。</p>
+      <div class="scroll"><table class="cashin"><thead><tr><th>利用日</th><th>種別</th><th>店名</th><th>区分</th><th>注目</th><th class="num">金額</th><th>分析に加えるか</th><th>メモ</th><th></th></tr></thead>
+        <tbody><tr>
+          <td><input type="date" id="cDate"></td>
+          <td><span class="tag cash">現金</span></td>
+          <td><input id="cShop" placeholder="店名" maxlength="60"></td>
+          <td><select id="cCat"></select></td>
+          <td class="flagcell"><label><input type="checkbox" class="flagchk" id="cFlag"><span class="flagtxt">注目</span></label></td>
+          <td><input id="cAmount" inputmode="numeric" placeholder="0" class="num" style="width:7em"></td>
+          <td><select id="cInclude"><option value="1">加える</option><option value="0">加えない</option></select></td>
+          <td><input id="cMemo" placeholder="メモ" maxlength="100"></td>
+          <td><button class="btn" id="cAdd">追加</button></td>
+        </tr></tbody></table></div>
+      <div id="cashMsg"></div>
+    </div>
+    <div class="panel">
+      <div class="row" style="justify-content:space-between;align-items:baseline"><h2 style="margin:0">現金の一覧</h2><span class="sub" id="cashTotal"></span></div>
+      <div class="scroll"><table id="cashTable"><thead><tr><th>利用日</th><th>種別</th><th>店名</th><th>区分</th><th>注目</th><th class="num">金額</th><th>分析に加えるか</th><th>メモ</th><th></th></tr></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+
   <section id="tab-list" class="hidden">
     <div class="panel">
       <div class="row" style="justify-content:space-between;margin-bottom:8px">
@@ -890,7 +957,8 @@ tr.splitrow .shopcell .sub{font-size:11px}
       </div>
       <div class="filter" id="listFilter">
         <button aria-pressed="true" data-f="all">すべて</button>
-        <button aria-pressed="false" data-f="rakuten">楽天</button>
+        <button aria-pressed="false" data-f="rakuten">楽天JCB</button>
+        <button aria-pressed="false" data-f="rakuten_visa">楽天VISA</button>
         <button aria-pressed="false" data-f="aeon">イオン</button>
       </div>
       <div id="listMsg"></div>
@@ -933,7 +1001,17 @@ tr.splitrow .shopcell .sub{font-size:11px}
   <section id="tab-imp" class="hidden">
     <div class="panes">
       <div class="panel pane" data-card="rakuten">
-        <h2><span class="tag rak">楽天</span>楽天カード <button class="btn ghost small scanbtn" data-scan="rakuten" title="普段のブラウザで e-NAVI の明細ページを開いてから押す（画面を撮って読み取ります）">スキャン</button><button class="btn ghost small clipbtn" data-clip="rakuten" title="e-NAVIの明細ページで Ctrl+A → Ctrl+C してから押す">コピペ</button><span class="panehint">先に画面を Ctrl+A → Ctrl+C</span></h2>
+        <h2 class="paneh"><span class="panettl"><span class="tag rak">楽天JCB</span>楽天カード（JCB）</span><span class="panebtns"><button class="btn ghost small scanbtn" data-scan="rakuten" title="普段のブラウザで e-NAVI の明細ページを開いてから押す（画面を撮って読み取ります）">スキャン</button><button class="btn ghost small clipbtn" data-clip="rakuten" title="e-NAVIの明細ページで Ctrl+A → Ctrl+C してから押す">ペースト</button><span class="panehint">先に画面を Ctrl+A → Ctrl+C</span></span></h2>
+        <label class="drop" tabindex="0">
+          <input type="file" accept=".csv,.txt,text/csv,text/plain" class="hidden">
+          <p><b>ここにファイルをドロップ</b></p>
+          <p class="sub">またはクリックして選択</p>
+        </label>
+        <div class="meta"></div>
+        <div class="paneMsg"></div>
+      </div>
+      <div class="panel pane" data-card="rakuten_visa">
+        <h2 class="paneh"><span class="panettl"><span class="tag visa">楽天VISA</span>楽天カード（VISA）</span><span class="panebtns"><button class="btn ghost small scanbtn" data-scan="rakuten_visa" title="普段のブラウザで e-NAVI の楽天VISAの明細ページを開いてから押す（画面を撮って読み取ります）">スキャン</button><button class="btn ghost small clipbtn" data-clip="rakuten_visa" title="e-NAVIの楽天VISAの明細ページで Ctrl+A → Ctrl+C してから押す">ペースト</button><span class="panehint">先に画面を Ctrl+A → Ctrl+C</span></span></h2>
         <label class="drop" tabindex="0">
           <input type="file" accept=".csv,.txt,text/csv,text/plain" class="hidden">
           <p><b>ここにファイルをドロップ</b></p>
@@ -943,7 +1021,7 @@ tr.splitrow .shopcell .sub{font-size:11px}
         <div class="paneMsg"></div>
       </div>
       <div class="panel pane" data-card="aeon">
-        <h2><span class="tag aeon">イオン</span>イオンカード <button class="btn ghost small scanbtn" data-scan="aeon" title="普段のブラウザで暮らしのマネーサイトの明細ページを開いてから押す（画面を撮って読み取ります）">スキャン</button><button class="btn ghost small clipbtn" data-clip="aeon" title="暮らしのマネーサイトの明細ページで Ctrl+A → Ctrl+C してから押す">コピペ</button><span class="panehint">先に画面を Ctrl+A → Ctrl+C</span></h2>
+        <h2 class="paneh"><span class="panettl"><span class="tag aeon">イオン</span>イオンカード</span><span class="panebtns"><button class="btn ghost small scanbtn" data-scan="aeon" title="普段のブラウザで暮らしのマネーサイトの明細ページを開いてから押す（画面を撮って読み取ります）">スキャン</button><button class="btn ghost small clipbtn" data-clip="aeon" title="暮らしのマネーサイトの明細ページで Ctrl+A → Ctrl+C してから押す">ペースト</button><span class="panehint">先に画面を Ctrl+A → Ctrl+C</span></span></h2>
         <label class="drop" tabindex="0">
           <input type="file" accept=".csv,.txt,text/csv,text/plain" class="hidden">
           <p><b>ここにファイルをドロップ</b></p>
@@ -961,7 +1039,8 @@ tr.splitrow .shopcell .sub{font-size:11px}
       <h2>取込済みの明細（カード会社の明細と同じ一覧）</h2>
       <div class="row" style="gap:12px;flex-wrap:wrap;margin-bottom:6px">
         <div class="filter" id="txFilter">
-          <button aria-pressed="true" data-f="rakuten">楽天</button>
+          <button aria-pressed="true" data-f="rakuten">楽天JCB</button>
+          <button aria-pressed="false" data-f="rakuten_visa">楽天VISA</button>
           <button aria-pressed="false" data-f="aeon">イオン</button>
         </div>
         <div class="row" style="gap:6px"><button class="btn ghost small" id="stPrev">◀</button><b id="stLabel"></b><button class="btn ghost small" id="stNext">▶</button></div>
@@ -1004,7 +1083,7 @@ tr.splitrow .shopcell .sub{font-size:11px}
 
 <script>
 /* ===== 表示だけを受け持つ JS（計算・判定は Python の card_logic.py） ===== */
-const CARDS = { rakuten: '楽天', aeon: 'イオン' };
+const CARDS = { rakuten: '楽天JCB', rakuten_visa: '楽天VISA', aeon: 'イオン' };
 const U = {
   yen: n => (n < 0 ? '−¥' : '¥') + Math.abs(Math.round(n)).toLocaleString('ja-JP'),
   esc: s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),
@@ -1015,7 +1094,7 @@ const U = {
   ymLabel: ym => `${ym.slice(0,4)}年${Number(ym.slice(5))}月`
 };
 const $ = s => document.querySelector(s);
-const tagCard = c => `<span class="tag ${c === 'rakuten' ? 'rak' : 'aeon'}">${CARDS[c]}</span>`;
+const tagCard = c => `<span class="tag ${({ rakuten: 'rak', rakuten_visa: 'visa', aeon: 'aeon', cash: 'cash' })[c] || 'aeon'}">${c === 'cash' ? '現金' : (CARDS[c] || c)}</span>`;
 const colorOf = c => c === 'forbid2' ? '#8B1E24' : (c === 'forbid' ? '#D32F2F' : c);   // 100〜149％レッド、150％以上ダークレッド
 const pctText = p => p >= 999 ? '目標0円' : Math.round(p) + '％';
 
@@ -1043,7 +1122,7 @@ function barHtml(bar, label = true) {
   let h = '<div class="track"></div>' + bar.segs.map(s => `<div class="seg" style="left:${X(s.from)};width:${X(s.to - s.from)};background:${s.color};${s.from === 0 ? 'border-radius:6px 0 0 6px;' : ''}"></div>`).join('');
   h += '<div class="forbidzone"></div>';
   if (bar.over !== null && bar.over !== undefined) h += `<div class="over${bar.over_level === 2 ? ' lv2' : ''}" style="width:${X(bar.over - 100)}"></div>`;
-  if (bar.ideal !== null && bar.ideal !== undefined && bar.ideal >= 0 && bar.ideal < 100)   // 月の最初の4日は0％の位置（4日遅れのため）
+  if (bar.ideal !== null && bar.ideal !== undefined && bar.ideal >= 0 && bar.ideal < 100)   // 月の最初の遅れの日数（6日）は0％の位置
     h += `<div class="ideal" style="left:${X(bar.ideal)}"></div><div class="idealLabel${bar.ideal < 8 ? ' left' : ''}" style="left:${X(bar.ideal)}">今日の理想ライン</div>`;
   if (label && bar.over !== null && bar.over !== undefined) h += '<div class="forbidLabel">禁止エリア</div>';
   return h;
@@ -1085,7 +1164,7 @@ async function renderDash() {
   const bill = (x, label) => x.amount == null ? `<b>---</b><div class="sub">${U.ymLabel(x.ym)}分は未取込</div>`
                                             : `<b>${U.yen(x.amount)}</b><div class="sub">${U.mdw(x.pay_date)}払い</div>`;
   $('#billTable tbody').innerHTML = Object.keys(CARDS).map(c => { const x = S.cards[c];
-    return `<tr><td>${tagCard(c)}</td><td class="sub">${c === 'rakuten' ? '末日締め' : '10日締め'}</td>
+    return `<tr><td>${tagCard(c)}</td><td class="sub">${c === 'aeon' ? '10日締め' : '末日締め'}</td>
       <td class="num">${bill(x.prev2)}</td>
       <td class="num">${bill(x.prev)}</td>
       <td class="num">${bill(x.next)}</td>
@@ -1111,10 +1190,16 @@ function fillMonthPanel(M) {
   const P = M.plain || M;                                          // 繰越を入れない、設定の目標で見る
   if (document.activeElement !== $('#maTotalIn')) $('#maTotalIn').value = P.target;
   $('#mPct').textContent = pctText(P.pct); $('#mPct').style.color = colorOf(P.color);
+  const cm = P.cmp || {};                                          // 食費などと同じ：先月・昨年
+  $('#mCmp').innerHTML = `先月 <b>${cm.prev == null ? '—' : U.yen(cm.prev)}</b>　昨年 <b>${cm.last_year == null ? '—' : U.yen(cm.last_year)}</b>`;
+  const bc = P.by_card || {};                                      // カードごとの利用額（月間だけ）
+  const cardsHtml = Object.keys(bc).map(c => `<span class="mcard">${tagCard(c)}<b>${U.yen(bc[c])}</b></span>`).join('');
   $('#mNums').innerHTML = `利用<b class="bigamt">${U.yen(P.actual)}</b>　／ 目標 <b>${U.yen(P.target)}</b>`;
   const rm = $('#mRemain');                                        // 各ブロックと同じ形：残り（大きく）、その下に あと○円/日
   rm.className = 'remain' + (P.remain < 0 ? ' neg' : '');
-  rm.innerHTML = `残り<b>${U.yen(P.remain)}</b>${P.per_day ? `<span class="perday">${perDayHtml(P.per_day)}</span>` : ''}`;
+  rm.innerHTML = `残り<b>${U.yen(P.remain)}</b>`;
+  $('#mCards').innerHTML = cardsHtml;                               // 左：カードごとの利用額
+  $('#mPerDay').innerHTML = P.per_day ? perDayHtml(P.per_day) : '';  // 右：あと○円/日
   $('#mBar').innerHTML = barHtml(P.bar); $('#mTicks').innerHTML = ticksHtml();
 }
 /* ── 選んだ週のバーと全週の一覧：週間分析タブ ── */
@@ -1162,12 +1247,12 @@ async function renderYear(step) {
   const mode = state.ychart || 'use', key = mode === 'use' ? 'use_by_card' : 'pay_by_card';
   $('#yChartTitle').textContent = mode === 'use' ? '月別の利用額' : '月別の引き落とし額';
   document.querySelectorAll('#yChartTog button').forEach(b => b.classList.toggle('on', b.dataset.v === mode));
-  const sums = M.map(m => (m[key].rakuten || 0) + (m[key].aeon || 0));
+  const sums = M.map(m => (m[key].rakuten || 0) + (m[key].rakuten_visa || 0) + (m[key].aeon || 0));
   const mx = Math.max(1, ...sums, y.budget) * 1.12, H = 240;
   const overKey = mode === 'use' ? 'over_use' : 'over_pay';
-  const bars = M.map((m, i) => { const r = m[key].rakuten || 0, a = m[key].aeon || 0, s = sums[i], hr = r / mx * H, ha = a / mx * H, inside = hr + ha > 46;
+  const bars = M.map((m, i) => { const r = m[key].rakuten || 0, v = m[key].rakuten_visa || 0, a = m[key].aeon || 0, s = sums[i], hr = r / mx * H, hv = v / mx * H, ha = a / mx * H, inside = hr + hv + ha > 46;
     const ov = m[overKey] > 0 ? `<div class="yc-over">+${U.yen(m[overKey])}</div>` : '';      // 予算を超えた月だけ
-    return `<div class="yc-col">${ov}${s && !inside ? `<div class="yc-val">${U.yen(s)}</div>` : ''}<div class="yc-stack" style="height:${hr + ha}px">${inside ? `<span class="yc-in">${U.yen(s)}</span>` : ''}<i class="yc-aeon" style="height:${ha}px"></i><i class="yc-rak" style="height:${hr}px"></i></div><div class="yc-m">${Number(m.ym.slice(5))}月</div></div>`; }).join('');
+    return `<div class="yc-col">${ov}${s && !inside ? `<div class="yc-val">${U.yen(s)}</div>` : ''}<div class="yc-stack" style="height:${hr + hv + ha}px">${inside ? `<span class="yc-in">${U.yen(s)}</span>` : ''}<i class="yc-aeon" style="height:${ha}px"></i><i class="yc-visa" style="height:${hv}px"></i><i class="yc-rak" style="height:${hr}px"></i></div><div class="yc-m">${Number(m.ym.slice(5))}月</div></div>`; }).join('');
   $('#yChart').innerHTML = `<div class="yc-budget" style="top:${H - y.budget / mx * H + 22}px"><span>全体の予算 ${U.yen(y.budget)}</span></div><div class="yc-bars" style="height:${H + 40}px">${bars}</div>`;
   /* 科目別の推移 */
   const nM = Math.max(1, k.n_months);
@@ -1328,6 +1413,29 @@ async function showPreview(key) {                                  // PDFと同�
   $('#printPreview').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
+/* ── 現金（手入力） ── */
+async function renderCash() {
+  const d = await api('cash', { ym: state.ym });
+  const opts = sel => d.categories.map(c => `<option${c === sel ? ' selected' : ''}>${U.esc(c)}</option>`).join('');
+  if (!$('#cCat').options.length) $('#cCat').innerHTML = opts('食費');
+  if (!$('#cDate').value) $('#cDate').value = d.today;
+  $('#cashTotal').textContent = `${U.ymLabel(d.ym)}　${d.n}件・${U.yen(d.sum)}（分析に加える ${U.yen(d.in_sum)} ／ 加えない ${U.yen(d.out_sum)}）`;
+  $('#cashTable tbody').innerHTML = d.rows.map(r => `<tr class="${r.include ? '' : 'cashout'}" data-id="${r.id}">
+      <td>${U.slash(r.date)}</td><td>${tagCard('cash')}</td><td>${U.esc(r.shop)}</td>
+      <td><select class="cCatSel">${opts(r.cat)}${d.categories.includes(r.cat) ? '' : `<option selected>${U.esc(r.cat)}</option>`}</select></td>
+      <td class="flagcell${r.flag ? ' on' : ''}"><label><input type="checkbox" class="flagchk cFlagChk" ${r.flag ? 'checked' : ''}><span class="flagtxt">注目</span></label></td>
+      <td class="num">${U.yen(r.amount)}</td>
+      <td><select class="cIncSel"><option value="1"${r.include ? ' selected' : ''}>加える</option><option value="0"${r.include ? '' : ' selected'}>加えない</option></select></td>
+      <td><input class="cMemoIn" value="${U.esc(r.memo)}" placeholder="メモ" maxlength="100"></td>
+      <td><button class="linkbtn cDel">消す</button></td></tr>`).join('')
+    || `<tr><td colspan="9" class="sub">${U.ymLabel(d.ym)}の現金はまだありません。</td></tr>`;
+}
+async function cashUpdate(id, f) {
+  const r = await api('cash_update', Object.assign({ id }, f));
+  if (!r.ok) $('#cashMsg').innerHTML = `<div class="msg err">${U.esc(r.message)}</div>`;
+  renderCash();
+}
+
 /* ── 明細の行（明細タブ・ルールタブ共通） ── */
 function groupRowsHtml(groups, editCat, categories, flagCol) {           // flagCol：明細タブだけ「注目」の欄を出す
   const fc = flagCol ? '<td></td>' : '';
@@ -1425,6 +1533,7 @@ async function fillMonthHead(d) {
   v.textContent = d.verdict === 'good' ? `GOOD！よくできました！（予算 ${U.yen(d.budget)} 以内）`
                 : d.verdict === 'bad' ? `残念！反省してください（予算 ${U.yen(d.budget)} を ${U.yen(d.bill_total - d.budget)} オーバー）` : '';
   $('#maBillRak').innerHTML = billHtml('rakuten');
+  $('#maBillVisa').innerHTML = billHtml('rakuten_visa');
   $('#maBillAeon').innerHTML = billHtml('aeon');
   return stateText;
 }
@@ -1488,7 +1597,7 @@ function renderCalDay() {
 async function renderImport() {
   const d = await api('imports', { ym: state.ym, card: state.txf, cat: null });
   document.querySelectorAll('.pane').forEach(p => { const m = d.panes[p.dataset.card];
-    p.querySelector('.meta').innerHTML = m.last ? `前回の取込：<b>${m.last.at}</b>（${U.esc(m.last.file)}）<br>取込済みの利用日：<b>${m.n ? `${U.slash(m.first)}〜${U.slash(m.end)}` : 'なし'}</b>（${m.n}件）` : 'まだ取り込んでいません。'; });
+    p.querySelector('.meta').innerHTML = m.last ? `<span title="${U.esc(m.last.file)}">前回の取込：<b>${m.last.at}</b></span><br><span title="${m.n}件">取込済みの利用日：<b>${m.n ? `${U.slash(m.first)}〜${U.slash(m.end)}` : 'なし'}</b></span>` : 'まだ取り込んでいません。'; });
   $('#logTable tbody').innerHTML = d.log.map(l => `<tr><td>${l.at}</td><td>${tagCard(l.card)}</td><td>${U.esc(l.file)}</td><td class="num">${l.add}</td><td class="num">${l.removed ?? '—'}</td><td class="num">${l.dup}</td><td class="num">${l.err}</td></tr>`).join('')
     || '<tr><td colspan="7" class="sub">まだ取り込んでいません。</td></tr>';
   $('#dupTable tbody').innerHTML = d.dups.length ? d.dups.map(x => `<tr><td>${U.slash(x.date)}</td><td>${tagCard(x.card)}</td><td>${U.esc(x.shop)}</td><td class="num">${U.yen(x.amount)}</td><td class="hide-sm">${x.dup_at || ''}</td><td class="num"><button class="btn ghost small" data-restore="${x.id}">復元</button></td></tr>`).join('')
@@ -1498,7 +1607,7 @@ async function renderImport() {
 }
 /* 取込タブ：カード会社の明細ページと同じ一覧（支払月ごと） */
 async function renderStatement() {
-  if (state.txf !== 'rakuten' && state.txf !== 'aeon') state.txf = 'rakuten';
+  if (!CARDS[state.txf]) state.txf = 'rakuten';
   const card = state.txf, d = await api('statement', { card, pay_ym: (state.stYm || {})[card] || null });
   state.stYm = Object.assign(state.stYm || {}, { [card]: d.pay_ym });
   const i = d.months.indexOf(d.pay_ym);
@@ -1509,9 +1618,9 @@ async function renderStatement() {
   $('#stLabel').textContent = `${pd.getUTCFullYear()}年${pd.getUTCMonth() + 1}月${pd.getUTCDate()}日お支払い分${d.closed ? '' : '（締め前）'}`;
   const yen0 = v => '¥ ' + v.toLocaleString('ja-JP');
   let head, rows;
-  if (card === 'rakuten') {                                        // 楽天e-NAVIと同じ：利用日・利用店名・利用者・支払方法・利用金額
+  if (card !== 'aeon') {                                           // 楽天e-NAVIと同じ（JCB・VISA）：利用日・利用店名・利用者・支払方法・利用金額
     head = '<tr><th>利用日</th><th>利用店名</th><th>利用者</th><th>支払方法</th><th class="num">利用金額</th><th class="hide-sm">区分</th></tr>';
-    rows = d.one.map(t => `<tr><td>${U.slash(t.date)}</td><td>${U.esc(t.shop_raw)}${t.new ? '<span class="newtag">NEW</span>' : ''}</td><td>${U.esc(t.user || '—')}</td><td>${U.esc(t.pay)}</td><td class="num">${yen0(t.amount)}</td><td class="hide-sm sub">${U.esc(t.cat)}</td></tr>`).join('')
+    rows = d.one.map(t => `<tr><td>${U.slash(t.date)}</td><td>${U.esc(t.shop_raw)}${t.new ? '<span class="newtag">NEW</span>' : ''}</td><td>${U.esc(t.user || '—')}</td><td>${U.esc(t.pay)}</td><td class="num">${t.amount < 0 ? `${yen0(-t.amount)}<span class="neg" style="font-size:11px">金額調整あり</span>` : yen0(t.amount)}</td><td class="hide-sm sub">${U.esc(t.cat)}</td></tr>`).join('')
       + d.inst.map(t => `<tr class="stinst"><td>${U.slash(t.used)}</td><td>${U.esc(t.shop_raw)}<div class="sub">ご利用金額：${U.yen(t.principal)}</div></td><td>${U.esc(t.user || '—')}</td><td>分割${t.n}回払い<div class="sub">(${t.k}回目)</div></td><td class="num">-<div class="sub">今月 ${U.yen(t.part)}</div></td><td class="hide-sm sub">${U.esc(t.cat)}</td></tr>`).join('');
   } else {                                                         // イオン（暮らしのマネーサイト）と同じ：ご利用先・ご利用日・金額・支払回数と利用者
     const jd = s => `${Number(s.slice(0, 4))}年${Number(s.slice(5, 7))}月${Number(s.slice(8, 10))}日`;
@@ -1539,6 +1648,11 @@ async function checkStatement() {                                 // ページ�
   out.innerHTML = `<div class="stcheck ${ok ? 'ok' : ''}">
     <div>${r.by_period ? `ページの期間 <b>${U.slash(r.from)}〜${U.slash(r.to)}</b>（支払月をまたいで突き合わせます）<br>` : ''}ページの1回払い <b>${r.page_n}件・${U.yen(r.page_sum)}</b>　／　アプリの1回払い <b>${r.app_n}件・${U.yen(r.app_sum)}</b>${r.by_period ? '' : `　　分割払い ページ <b>${r.page_inst_n}件</b> ／ アプリ <b>${r.app_inst_n}件</b>`}</div>
     ${ok ? '<div class="okc" style="margin-top:4px"><b>1件残らず一致しています ✓</b></div>' : ''}
+    ${r.by_period ? '' : (r.pay_total == null
+      ? `<div class="sub" style="margin-top:6px">ページの「お支払い予定金額」：${r.pay_total_note === '未確定' ? '未確定のため、金額の照合はできません' : '読み取れませんでした（ページ全体を Ctrl+A → Ctrl+C してください）'}</div>`
+      : `<div class="paycheck ${r.diff === 0 ? 'same' : 'diff'}">お支払い予定金額${r.pay_total_note ? `（${U.esc(r.pay_total_note)}）` : ''} <b>${U.yen(r.pay_total)}</b>　／　一覧の合計 <b>${U.yen(r.app_total)}</b>　→　
+         ${r.diff === 0 ? '<b>同額です ✓</b>' : `<b>${r.diff < 0 ? '−' : '＋'}${Math.abs(r.diff).toLocaleString('ja-JP')}円 合致しませんでした</b><span class="sub">（一覧の合計がお支払い予定金額より${Math.abs(r.diff).toLocaleString('ja-JP')}円${r.diff < 0 ? '少ない' : '多い'}）</span>`}
+         <div class="sub">一覧の内訳：1回払い ${U.yen(r.app_sum)}（うち返金 ${U.yen(r.page_refund)}）＋ 分割払い ${U.yen(r.app_inst_sum || 0)}　／　ページの1回払いの合計 ${U.yen(r.page_sum)}</div></div>`)}
     ${r.suspects.length ? `<div style="margin-top:8px"><b class="warnc">店名の読み違いらしい組（${r.suspects.length}件）</b><span class="sub">　日付と金額が同じで、店名だけが少し違います</span><ul>${r.suspects.map(x => `<li>${U.slash(x.date)}　<b>${U.yen(x.amount)}</b>　ページ「${U.esc(x.page_shop)}」 ／ アプリ「${U.esc(x.app_shop)}」 <button class="btn ghost small" data-fixshop="${x.id}" data-shop="${U.esc(x.page_shop)}">ページの店名に直す</button></li>`).join('')}</ul></div>` : ''}
     ${r.missing.length ? `<div style="margin-top:8px"><b class="neg">ページにあって、アプリに無い明細（${r.missing.length}件・${U.yen(r.missing.reduce((s, x) => s + x.amount, 0))}）</b><ul>${r.missing.map(x => li(x, x.other_ym ? `アプリでは${payLabel(x.other_ym)}に入っています（コピペで取り込むと${payLabel(r.pay_ym)}に移ります）` : '')).join('')}</ul>
       <div class="row" style="margin-top:4px"><button class="btn small" id="stImportMissing">足りない明細を取り込む</button><span class="sub">コピペと同じ確認画面が開きます${r.by_period ? '（支払月は、10日締めの決まりで決まります）' : '（別の支払月に入っている明細も、このページの支払月に移ります）'}。</span></div></div>` : ''}
@@ -1585,7 +1699,7 @@ function renderPlan(P) {
     ${P.lost.length ? `<div class="scroll"><table><tbody>${li(P.lost)}</tbody></table></div>` : ''}
     ${P.statement && P.statement.pay_ym && P.statement.total == null ? `<p class="sub" style="margin:6px 0 4px">${U.ymLabel(P.statement.pay_ym)}お支払い分の明細ページ</p>` : ''}
     ${P.statement && P.statement.total != null ? `<p class="sub" style="margin:6px 0 4px">明細書：お支払い日 ${P.statement.pay_date ? U.slash(P.statement.pay_date) : '—'}　今回ご請求金額 ${P.statement.total != null ? U.yen(P.statement.total) : '—'}（このファイルの明細の合計 ${U.yen(P.sum)}${P.statement.total != null && P.statement.total !== P.sum ? '。差額はファイルに明細の無い請求です' : ''}）</p>` : ''}
-    ${P.adjusted && P.adjusted.length ? `<p class="sub" style="margin:6px 0 4px"><span class="neg">金額調整あり ${P.adjusted.length}件</span>（返金などで請求額が変わっている明細です。返金の明細はCSVで取り込むと正確に入ります）：${P.adjusted.map(a => `${U.md(a.date)} ${U.esc(a.shop)} ${U.yen(a.amount)}`).join('、')}</p>` : ''}
+    ${P.adjusted && P.adjusted.length ? `<p class="sub" style="margin:6px 0 4px"><span class="neg">金額調整あり ${P.adjusted.length}件</span>（${P.adjust_sign < 0 ? '返金として<b>マイナス</b>で数えます' : 'ページのお支払い金額に合うよう<b>プラス</b>のまま数えます（返金はまだこの請求に入っていません）'}）：${P.adjusted.map(a => `${U.md(a.date)} ${U.esc(a.shop)} ${U.yen(a.amount)}`).join('、')}</p>` : ''}
     ${P.clip && P.installments ? `<p class="sub" style="margin:6px 0 4px">コピペの分割払いは手数料を含まない「ご利用金額」で取り込みます。CSVで取り込み済みの分割払いはそのまま残します。</p>` : ''}
     ${P.inst_fix && P.inst_fix.length ? `<div class="msg" style="margin:6px 0">分割払いの1回目の支払月を、ページの「○回目」に合わせて直します：${P.inst_fix.map(f => `${U.esc(f.shop)}（${U.slash(f.date)}・分割${f.n}回）${U.ymLabel(f.old)} → <b>${U.ymLabel(f.first_pay)}</b>`).join('　／　')}</div>` : ''}
       ${P.installments ? `<p class="sub" style="margin:6px 0 4px">分割払い：${P.installments}件（購入日の明細として取り込み、毎月の支払分は支払月に振り分けます）</p>` : ''}
@@ -1602,7 +1716,7 @@ function renderPlan(P) {
 }
 async function takeFile(card, f) {
   if (!f) return;
-  paneMsg('rakuten', '', ''); paneMsg('aeon', '', '');
+  Object.keys(CARDS).forEach(c => paneMsg(c, '', ''));
   const b = new Uint8Array(await f.arrayBuffer()); let s = '';
   for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
   const P = await api('plan_import', { card, name: f.name, b64: btoa(s) });
@@ -1667,7 +1781,7 @@ async function setting(action, payload) {
 }
 
 /* ── 描き分け ── */
-const TABS = { print: renderPrint, github: renderGitHub, ai: renderAi, dash: renderDash, list: renderList, month: renderMonthAn, year: renderYear, past: renderPast, cal: renderCal, imp: renderImport, rules: renderRules, settings: renderSettings };
+const TABS = { cash: renderCash, print: renderPrint, github: renderGitHub, ai: renderAi, dash: renderDash, list: renderList, month: renderMonthAn, year: renderYear, past: renderPast, cal: renderCal, imp: renderImport, rules: renderRules, settings: renderSettings };
 async function render(step) {
   try {
     await renderNav(state.tab === 'year' ? 0 : step);
@@ -1706,7 +1820,7 @@ function wire() {
     if (state.tab === 'month') renderMonthAn();                 // 取り込んだ請求額をすぐ見出しに出す
     if (state.tab === 'ai') fillMonthHead();
   };
-  [['#pdfDrop', '#pdfIn'], ['#pdfDropAeon', '#pdfInAeon']].forEach(([ds, is]) => {
+  [['#pdfDrop', '#pdfIn'], ['#pdfDropVisa', '#pdfInVisa'], ['#pdfDropAeon', '#pdfInAeon']].forEach(([ds, is]) => {
     const drop = $(ds), inp = $(is), card = drop.dataset.card;
     inp.onchange = () => { takePdfs([...inp.files], card); inp.value = ''; };
     drop.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); inp.click(); } };
@@ -1774,7 +1888,7 @@ function wire() {
   /* スキャン：ブラウザに表示した明細ページを画像で撮って読む */
   const scanPanel = $('#scanPanel');
   const doScan = async card => {
-    renderPlan(null); paneMsg('rakuten', '', ''); paneMsg('aeon', '', '');
+    renderPlan(null); Object.keys(CARDS).forEach(c => paneMsg(c, '', ''));
     scanPanel.classList.remove('hidden');
     scanPanel.innerHTML = `<h2>${tagCard(card)} スキャン中…</h2><p class="sub" style="margin:0">アプリが一瞬しまわれて、画面を撮ります。読み取りに10〜30秒かかります。そのままお待ちください。</p>`;
     const r = await api('scan', { card });
@@ -1794,13 +1908,39 @@ function wire() {
   };
   document.querySelectorAll('.scanbtn').forEach(b => b.onclick = () => doScan(b.dataset.scan));
   document.querySelectorAll('.clipbtn').forEach(b => b.onclick = async () => {
-    const card = b.dataset.clip; paneMsg('rakuten', '', ''); paneMsg('aeon', '', '');
+    const card = b.dataset.clip; Object.keys(CARDS).forEach(c => paneMsg(c, '', ''));
     const P = await api('plan_clipboard', { card });
     if (!P.ok) { renderPlan(null); paneMsg(card, 'err', P.message); return; }
     renderPlan(P); $('#preview').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   });
   $('#dupTable').onclick = async e => { const id = e.target.dataset.restore; if (id) { await api('restore_dup', { id }); render(); } };
   $('#stCheck').onclick = checkStatement;
+  $('#cFlag').onchange = e => e.target.closest('td').classList.toggle('on', e.target.checked);
+  $('#cAdd').onclick = async () => {
+    const f = { date: $('#cDate').value, shop: $('#cShop').value, cat: $('#cCat').value, amount: $('#cAmount').value,
+                include: $('#cInclude').value === '1', memo: $('#cMemo').value, flag: $('#cFlag').checked };
+    const r = await api('cash_add', f);
+    if (!r.ok) { $('#cashMsg').innerHTML = `<div class="msg err">${U.esc(r.message)}</div>`; return; }
+    $('#cashMsg').innerHTML = `<div class="msg ok">${U.slash(f.date)}　${U.esc(f.shop)}　${U.yen(Number(String(f.amount).replace(/[^0-9-]/g, '')))} を入れました（${f.include ? '分析に加える' : '分析に加えない'}）。</div>`;
+    $('#cShop').value = ''; $('#cAmount').value = ''; $('#cMemo').value = ''; $('#cFlag').checked = false; $('#cFlag').closest('td').classList.remove('on');
+    if (r.ym !== state.ym) { state.ym = r.ym; await render(); } else renderCash();
+    $('#cShop').focus();
+  };
+  $('#cAmount').addEventListener('keydown', e => { if (e.key === 'Enter') $('#cAdd').click(); });
+  $('#cashTable').addEventListener('change', e => {
+    const tr = e.target.closest('tr[data-id]'); if (!tr) return; const id = tr.dataset.id;
+    if (e.target.classList.contains('cCatSel')) cashUpdate(id, { cat: e.target.value });
+    else if (e.target.classList.contains('cIncSel')) cashUpdate(id, { include: e.target.value === '1' });
+    else if (e.target.classList.contains('cFlagChk')) cashUpdate(id, { flag: e.target.checked });
+    else if (e.target.classList.contains('cMemoIn')) cashUpdate(id, { memo: e.target.value });
+  });
+  $('#cashTable').addEventListener('click', async e => {
+    const b = e.target.closest('.cDel'); if (!b) return; const id = b.closest('tr').dataset.id;
+    if (!confirm('この現金の明細を消します。よろしいですか？')) return;
+    const r = await api('cash_delete', { id });
+    $('#cashMsg').innerHTML = `<div class="msg ${r.ok ? 'ok' : 'err'}">${U.esc(r.message)}</div>`;
+    renderCash();
+  });
   $('#btnGh').onclick = realGitPush;
   $('#printTabs').onclick = e => { const b = e.target.closest('[data-ptab]'); if (!b) return;
     state.printTab = b.dataset.ptab; $('#printMsg').innerHTML = ''; renderPrint(); };

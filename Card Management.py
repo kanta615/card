@@ -2,7 +2,7 @@
 """
 Card Management.py
 ======================================
-更新日: 2026-11-04
+更新日: 2026-11-20
 楽天カード・イオンカード 使用管理ツール
 起動: python "Card Management.py"   （ファイル名に空白があるため引用符で囲む）
 
@@ -12,6 +12,7 @@ Card Management.py
 データ: PostgreSQL のDB「card_management」（接続設定は card_db_config.py）
 
 ■ 変更履歴
+○ 2026-11-20 v1.4 アプリを起動したら、裏側でDBのバックアップを動かす（db_backup.run_on_startup：今日まだなら2分待ってから。1日1回）。
 ○ 2026-11-04 v1.3 起動したときの横幅を 1200 に。
 ○ 2026-11-04 v1.2 起動したときの横幅を 1100 → 1140 に（左右の灰色の余白を、今の2倍くらいに）。
 ○ 2026-11-03 v1.1 起動したときの窓の大きさ：横幅 1100・高さ 900（Windows の表示の拡大を入れる前の大きさ）を基本にし、画面が小さいときは
@@ -213,6 +214,19 @@ def make_pdf(html, path):
     return True
 
 
+def start_backup():
+    """アプリの起動をきっかけに、DBのバックアップを裏側で動かす（画面は止めない）。"""
+    import threading
+
+    def work():
+        try:
+            import db_backup
+            db_backup.run_on_startup()
+        except Exception as e:
+            print("[バックアップ] 起動時のバックアップでエラー: %s" % e)
+    threading.Thread(target=work, daemon=True).start()
+
+
 def main():
     print("[%s] 起動します ..." % APP_TITLE)
     qapp = QApplication(sys.argv)
@@ -246,6 +260,7 @@ def main():
     win = MainWindow(app)
     app.capture = lambda: capture_screens(win)                   # 「スキャン」ボタンで画面を撮る
     app.pdf = make_pdf                                           # 印刷タブの「PDF作成」
+    start_backup()                                               # 起動したら、裏側でバックアップ（今日まだなら）
     win.show()
     return qapp.exec()
 

@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 # =============================================
 # print_report.py
-# 更新日: 2026-11-01
+# 更新日: 2026-11-06
 # 変更履歴:
+#   2026-11-06 v0.4 請求額の行を、カードの数に合わせて並べる（楽天JCB ＋ 楽天VISA ＋ イオン）。
 #   2026-11-01 v0.3 「クレジットAI分析表」（AI分析の結果の A4縦1枚・白黒）の ai_html() を追加（見本。印刷タブへはまだ組み込まない）。
 #   2026-10-31 v0.2 横幅を90％にして中央に寄せた。余白は Card Management.py の PDF 作成側（Qt）で付ける（@page の余白は0）。
 #   2026-10-31 v0.1 新規作成。印刷タブの「クレジット月間分析表」の A4縦1枚・白黒のページ（HTML）を作る。
@@ -76,8 +77,8 @@ tr.over td { background: #ececec; font-weight: 700; }
 def month_html(D):
     t = D["total"]
     pd = t["per_day"]
-    rb, ab = D["bills"]["rakuten"], D["bills"]["aeon"]
-    bills = "楽天 %s ＋ イオン %s ＝ <b>%s</b>" % (_yen(rb["amount"]), _yen(ab["amount"]), _yen(D["bill_total"]))
+    names = D.get("card_names") or {"rakuten": "楽天", "aeon": "イオン"}
+    bills = " ＋ ".join("%s %s" % (names[c], _yen(D["bills"][c]["amount"])) for c in names if c in D["bills"]) + " ＝ <b>%s</b>" % _yen(D["bill_total"])
     verdict = {"good": "○ GOOD！よくできました！（請求額の合計が予算 %s 以内）" % _yen(D["budget"]),
                "bad": "▲ 残念！反省してください（請求額の合計が予算 %s を %s オーバー）" % (
                    _yen(D["budget"]), _yen((D["bill_total"] or 0) - D["budget"]))}.get(D["verdict"], "請求書PDFを取り込むと、予算と比べた判定が出ます")
