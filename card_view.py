@@ -1,12 +1,17 @@
 # -*- coding: utf-8 -*-
 # =============================================
 # card_view.py
-# 更新日: 2026-11-15
+# 更新日: 2026-11-26
 # 変更履歴:
+#   2026-11-26 v6.7 「分析に加えるか」：分析のタブ（ダッシュボード・明細・カレンダー・月間・週間・年間・過去比較・AI・印刷）は
+#                   L.analysis_data() のデータで数える（「加えない」は入らない）。月間分析・年間分析は all=True で全部の支払い
+#                   （「分析に加えないものも表示」ボタン）。ルールタブは全部の明細を出し、行ごとに加える／加えないを選ぶ（do_set_include）。
+#                   請求額・支払の予定は、これまでどおり全部の明細で数える。
 #   2026-10-11 v0.1 新規作成。画面（card_ui.html）からの依頼を受け、card_logic の結果を
 #                   表示用のデータ（JSON）に並べ替えて返す窓口。判定・計算は持たない。
 #   2026-10-20 v3.7 月ナビ・年のナビの右に出す「本日・残り日数」（today_info）。
 #   2026-10-23 v5.0 照合の結果から直す：明細を外す do_delete_txn()（店名を直すのは do_edit_txn を使う）。
+#   2026-11-21 v6.6 バックアップがパソコンの中にだけ保存された日は「（Google ドライブには未コピー）」を添える（赤字）。
 #   2026-11-15 v6.5 「あと○円/日」は月間・食費・消耗品費だけに出す（L.PER_DAY_UNITS）。
 #   2026-11-15 v6.4 ページと照合：ページの「お支払い予定金額」を読み、一覧の合計と比べた結果（同額か、差額）を返す。
 #   2026-11-14 v6.3 現金タブ：do_cash（月の一覧と入力用の区分）・do_cash_add・do_cash_update・do_cash_delete。
@@ -121,7 +126,8 @@ def _txn_row(data, t):
             "flag": t["id"] in data.settings.get("flags", []),
             "new": L.is_new(data, t),
             "uncat": r is None, "manual": t["id"] in data.manual, "pay_n": L.pay_count(t),
-            "restored": bool(t.get("restored")), "memo": data.memos.get(t["id"], "")}
+            "restored": bool(t.get("restored")), "memo": data.memos.get(t["id"], ""),
+            "include": L.in_analysis(data, t["id"])}
 
 
 def data_today(data):
@@ -152,6 +158,8 @@ def load_backup_notice():
             else:
                 st = ""
             res = {"text": "バックアップ更新 %s%s" % (when, "（%s）" % st if st else ""), "ok": True}
+            if b.get("drive_ok") is False:                         # パソコンの中には保存できたが、Google ドライブにはまだ
+                res = {"text": res["text"] + "（Google ドライブには未コピー）", "ok": False}
         else:
             res = {"text": "バックアップ失敗 %s %s" % (when, str(b.get("error", ""))[:60]), "ok": False}
     except Exception as e:
@@ -199,6 +207,10 @@ class CardApp:
     def _ym(self, ym):
         return L.nav_month(self.data, self.today(), ym, 0)["ym"]
 
+    def _ad(self, all=False):
+        """分析で使うデータ（L.analysis_data）。all=True なら「分析に加えない」ものも入れた全部の支払い。"""
+        return L.analysis_data(self.data, bool(all))
+
     # ── 月ナビ ─────────────────────────────────────
     def do_nav(self, ym=None, step=0):
         n = L.nav_month(self.data, self.today(), ym or L.ym_of(self.today()), int(step))
@@ -213,8 +225,8 @@ class CardApp:
         return self.do_nav(L.ym_of(self.today()), 0)
 
     # ── ダッシュボード ───────────────────────────────
-    def _month_summary(self, ym):
-        d, today = self.data, self.today()
+    def _month_summary(self, ym, d=None):
+        d, today = d or self._ad(), self.today()
         M = L.month_summary(d, ym, today)
         a0, b0 = L.month_range(ym)
         M["bar"] = _bar(M["pct"], M["ideal_pct"] if a0 <= self.today() <= b0 and M["ideal_pct"] < 100 else None)
@@ -226,20 +238,21 @@ class CardApp:
         M["cur"] = dict(W, bar=_bar(W["pct"]), color=L.band_color(W["pct"]), is_today=W["start"] <= today <= W["end"])
         return M
 
-    def do_month_summary(self, ym):
+    def do_month_summary(self, ym, all=False):
         """月間（全体）のバーと、各週のバー・一覧（月間分析・週間分析タブで使う）。"""
         ym = self._ym(ym)
-        P = L.month_plain(self.data, ym, self.today())               # 月間分析の「月間」：繰越なしの設定の目標
+        d = self._ad(all)
+        P = L.month_plain(d, ym, self.today())               # 月間分析の「月間」：繰越なしの設定の目標
         P["per_day"] = L.per_day_left(P["remain"], ym, self.today())
         a0, b0 = L.month_range(ym)
         cur = a0 <= self.today() <= b0
         P["bar"] = _bar(P["pct"], P["ideal_pct"] if cur and P["ideal_pct"] < 100 else None)   # 最初の遅れの日数（6日）は0％の位置に線
-        return dict(self._month_summary(ym), ym=ym, plain=P)
+        return dict(self._month_summary(ym, d), ym=ym, plain=P)
 
     def do_dashboard(self, ym):
-        d, today = self.data, self.today()
+        d, today = self._ad(), self.today()
         ym = self._ym(ym)
-        M = self._month_summary(ym)
+        M = self._month_summary(ym, d)
         wi = L.default_week(d, ym, today)
         tiles = []                                                  # 月額残額（その月の目標 − 利用）
         for u in L.analysis_units(d):
@@ -248,7 +261,7 @@ class CardApp:
                           "state": b["state"], "pct": b["pct"], "color": L.band_color(b["pct"])})
         imp = L.important(d, ym)
         s = d.settings
-        return {"ym": ym, "month": M, "tiles": tiles, "used": L.month_used(d, ym), "billing": L.billing(d, today), "stmt": L.statements(d, today),
+        return {"ym": ym, "month": M, "tiles": tiles, "used": L.month_used(d, ym), "billing": L.billing(self.data, today), "stmt": L.statements(self.data, today),
                 "plain": L.month_plain(d, ym, today),
                 "important": {"tagged": imp["tagged"], "largest": imp["largest"], "threshold": s["important"]},
                 "carry_note": {"carry": M["carry"], "on": s["carry_month"], "start": s["carry_start"]}}
@@ -258,15 +271,17 @@ class CardApp:
         a, b = L.month_range(ym)
         return [t for t in self.data.txns if a <= t["date"] <= b and (card == "all" or t["card"] == card)]
 
-    def _groups(self, txns):
+    def _groups(self, txns, d=None):
+        d = d or self.data
         return [{"cat": g["cat"], "n": g["n"], "sum": g["sum"], "group": g.get("group"),
-                 "items": [_txn_row(self.data, t) for t in g["items"]]} for g in L.group_by_category(self.data, txns)]
+                 "items": [_txn_row(d, t) for t in g["items"]]} for g in L.group_by_category(d, txns)]
 
     def do_list(self, ym, card="all"):
         ym = self._ym(ym)
-        txns = L.month_ledger(self.data, ym, card)             # 分割払いは、その月に支払う分の行
+        d = self._ad()                                          # 「分析に加えない」は入れない（月間分析の利用と同じ）
+        txns = L.month_ledger(d, ym, card)                      # 分割払いは、その月に支払う分の行
         s = self.data.settings
-        return {"ym": ym, "n": len(txns), "sum": sum(t["amount"] for t in txns), "groups": self._groups(txns),
+        return {"ym": ym, "n": len(txns), "sum": sum(t["amount"] for t in txns), "groups": self._groups(txns, d),
                 "n_one": sum(1 for t in txns if not t.get("split")), "this_ym": L.ym_of(self.today()),
                 "this_n_one": sum(1 for t in L.month_ledger(self.data, L.ym_of(self.today()), card) if not t.get("split")),
                 "note": s.get("month_notes", {}).get(ym, ""), "comment": s.get("month_comments", {}).get(ym, ""),
@@ -289,7 +304,7 @@ class CardApp:
         import print_report
         s = self.data.settings
         if key == "month":
-            return print_report.month_html(L.print_month_data(self.data, ym, self.today())), None
+            return print_report.month_html(L.print_month_data(self._ad(), ym, self.today())), None
         if key == "ai":
             saved = s.get("ai_reports", {}).get(ym)
             if not saved:
@@ -360,6 +375,10 @@ class CardApp:
 
     def do_save_memo(self, id, memo):
         memo = (memo or "").strip()
+        if self._hidden_cash(id):                              # 分析に加えない現金のメモは現金の側に持つ
+            L.update_cash(self.data, id, memo=memo)
+            self.save()
+            return True
         if memo:
             self.data.memos[id] = memo
         else:
@@ -369,7 +388,7 @@ class CardApp:
 
     # ── 週間分析・月間分析 ────────────────────────────
     def _blocks(self):
-        units = L.analysis_units(self.data)
+        units = L.analysis_units(self.data)                     # 科目の並びは設定だけで決まる
         out = [{"title": u["title"], "cats": u["cats"], "cat": u["key"], "members": u["cats"] if u["group"] else None,
                 "member_of": u.get("member_of"), "unit": u} for u in units]
         if len(units) > 1:
@@ -379,7 +398,7 @@ class CardApp:
         return out
 
     def do_week(self, ym, wk=None):
-        d, today = self.data, self.today()
+        d, today = self._ad(), self.today()
         ym = self._ym(ym)
         if wk is None:
             wk = L.default_week(d, ym, today)
@@ -394,8 +413,8 @@ class CardApp:
                                input=L.cat_base(d, ym, b["cat"]) if b["cat"] else None))
         return {"ym": ym, "wk": int(wk), "chips": chips, "blocks": blocks}
 
-    def do_month(self, ym):
-        d, today = self.data, self.today()
+    def do_month(self, ym, all=False):
+        d, today = self._ad(all), self.today()
         ym = self._ym(ym)
         ref = L.ref_date(ym, today)
         a, b_end = L.month_range(ym)
@@ -411,14 +430,15 @@ class CardApp:
                                per_day=L.per_day_left(M["remain"], ym, today) if b["unit"].get("key") in L.PER_DAY_UNITS else None, group_actual=M.get("group_actual"), **{k: M[k] for k in ("state", "pct", "actual", "target", "carry", "remain", "base")},
                                color=L.band_color(M["pct"]), bar=_bar(M["pct"], M["ideal_pct"]),
                                input=L.cat_base(d, ym, b["cat"]) if b["cat"] else None))
-        bill = L.bills_for_month(d, ym)
+        bill = L.bills_for_month(self.data, ym)                  # 請求額は全部の明細のまま
         known = [c for c in L.CARDS if bill[c]["src"] in ("pdf", "history")]
         bill_total = sum(bill[c]["amount"] for c in known) if known else None     # 取り込んだカードの分の合計
         budget = L.base_target(d, ym)                                            # 予算＝全体の月間目標
         return {"ym": ym, "info": info, "blocks": blocks, "note": d.settings.get("month_notes", {}).get(ym, ""),
                 "comment": d.settings.get("month_comments", {}).get(ym, ""), "title_max": L.TITLE_MAX, "bill": bill, "bill_total": bill_total,
                 "bill_partial": 0 < len(known) < len(L.CARDS), "bill_known": known, "budget": budget,
-                "verdict": L.bill_verdict(bill_total, budget)}
+                "verdict": L.bill_verdict(bill_total, budget), "all": bool(all),
+                "n_excluded": L.excluded_count(self.data, ym)}
 
     def do_bill_pdf(self, name, b64, card=None):
         """請求書PDF：請求月とご請求金額だけを読み、請求額の履歴に保存する（明細は変えない）。"""
@@ -550,7 +570,7 @@ class CardApp:
         ym = self._ym(ym)
         job = self.ai_job or {}
         return {"ym": ym, "saved": self.data.settings.get("ai_reports", {}).get(ym),
-                "n_transactions": sum(1 for t in self.data.txns if t["date"][:7] == ym),
+                "n_transactions": sum(1 for t in self._ad().txns if t["date"][:7] == ym),
                 "running": bool(job.get("running")), "running_ym": job.get("ym") if job.get("running") else None}
 
     def do_ai_start(self, ym):
@@ -581,7 +601,7 @@ class CardApp:
     def do_ai_run(self, ym):
         """その月を分析して保存する（「AI分析」「もう一度分析」ボタン）。"""
         ym = self._ym(ym)
-        facts = L.ai_facts(self.data, ym, self.today())
+        facts = L.ai_facts(self._ad(), ym, self.today())
         if not facts["n_transactions"]:
             return {"ok": False, "message": "この月の明細がまだありません。"}
         try:
@@ -607,7 +627,7 @@ class CardApp:
     def do_past(self, year=None):
         """過去比較：今年・去年・一昨年。"""
         y = year or self.today()[:4]
-        return L.past_compare(self.data, y, today=self.today())
+        return L.past_compare(self._ad(), y, today=self.today())
 
     def do_save_month_note(self, ym, text):
         L.set_month_note(self.data, ym, text)
@@ -615,8 +635,8 @@ class CardApp:
         return True
 
     # ── 年間分析 ─────────────────────────────────────
-    def do_year(self, year=None, step=0):
-        d, today = self.data, self.today()
+    def do_year(self, year=None, step=0, all=False):
+        d, today = self._ad(all), self.today()
         ys = L.years(d, today)
         y = year if year in ys else today[:4] if today[:4] in ys else ys[-1]
         i = min(len(ys) - 1, max(0, ys.index(y) + int(step)))
@@ -626,7 +646,7 @@ class CardApp:
         notes = d.settings.get("month_notes", {})
         for m in res["months"]:
             m["note"] = notes.get(m["ym"], "")
-        res.update({"has_prev": i > 0, "has_next": i < len(ys) - 1, "this_year": today[:4],
+        res.update({"has_prev": i > 0, "has_next": i < len(ys) - 1, "this_year": today[:4], "all": bool(all),
                     "today": today, "days_left": L.days_left(today),
                     "ingest": {c: L.last_date(d, c) for c in L.CARDS}})
         return res
@@ -634,7 +654,7 @@ class CardApp:
     # ── カレンダー（支払額） ──────────────────────────────
     def do_calendar(self, ym):
         import calendar as _cal
-        d, today = self.data, self.today()
+        d, today = self._ad(), self.today()
         ym = self._ym(ym)
         y, m = int(ym[:4]), int(ym[5:7])
         du = L.daily_usage(d, ym)
@@ -659,11 +679,12 @@ class CardApp:
                 "max_day": {"date": big[0], "total": big[1]["total"]} if big else None,
                 "food_shop": L.food_shop_avg(d, ym), "food_days": L.food_days_avg(d, ym)}
 
-    def do_cat_chart(self, ym, card="all"):
+    def do_cat_chart(self, ym, card="all", all=False):
         """勘定科目別の利用額（月間分析タブの一番下のグラフ）。"""
         ym = self._ym(ym)
-        txns = L.month_ledger(self.data, ym, card)            # 月間の利用と同じ数え方（分割払いは月々の支払額）
-        return {"ym": ym, "cats": L.by_unit_targets(self.data, txns, ym), "n": len(txns), "sum": sum(t["amount"] for t in txns),
+        d = self._ad(all)
+        txns = L.month_ledger(d, ym, card)                    # 月間の利用と同じ数え方（分割払いは月々の支払額）
+        return {"ym": ym, "cats": L.by_unit_targets(d, txns, ym), "n": len(txns), "sum": sum(t["amount"] for t in txns),
                 "with_target": card == "all"}
 
     # ── 取込 ──────────────────────────────────────
@@ -869,9 +890,11 @@ class CardApp:
         stats = [{"id": s["rule"]["id"], "match": s["rule"]["match"], "cat": s["cat"], "kind": s["kind"],
                   "n": s["n"], "sum": s["sum"], "when": s["rule"].get("updated") or s["rule"].get("added", "")}
                  for s in L.rule_stats(d)]
-        txns = L.month_ledger(self.data, ym, card)             # 分割払いは、その月に支払う分の行（区分を変えられる）
+        a = self._ad(True)                                      # 全部の明細（「分析に加えない」も出して、ここで切り替える）
+        txns = L.month_ledger(a, ym, card)                      # 分割払いは、その月に支払う分の行（区分を変えられる）
         return {"ym": ym, "rules": stats, "n_ui": len(d.custom_rules), "categories": d.settings["categories"],
-                "n": len(txns), "sum": sum(t["amount"] for t in txns), "groups": self._groups(txns),
+                "n": len(txns), "sum": sum(t["amount"] for t in txns), "groups": self._groups(txns, a),
+                "out_sum": sum(t["amount"] for t in txns if not L.in_analysis(d, t["id"])),
                 "n_one": sum(1 for t in txns if not t.get("split")), "this_ym": L.ym_of(self.today()),
                 "this_n_one": sum(1 for t in L.month_ledger(self.data, L.ym_of(self.today()), card) if not t.get("split"))}
 
@@ -889,7 +912,23 @@ class CardApp:
     def do_months(self):
         return {"months": L.months(self.data, self.today()), "this": L.ym_of(self.today())}
 
+    def do_set_include(self, id, on):
+        """ルールタブの「分析に加えるか」。"""
+        try:
+            on = L.set_in_analysis(self.data, id, bool(on))
+        except ValueError as e:
+            return {"ok": False, "message": str(e)}
+        self.save()
+        return {"ok": True, "include": on}
+
+    def _hidden_cash(self, id):
+        return any(x["id"] == id for x in self.data.settings.get("cash_hidden", []))
+
     def do_change_category(self, id, shop, cat, mode):
+        if mode == "one" and self._hidden_cash(id):            # 分析に加えない現金は、現金の区分を直す
+            L.update_cash(self.data, id, cat=cat)
+            self.save()
+            return {"mode": "one", "message": "現金「%s」の区分を %s に変更しました。" % (shop, cat)}
         if mode == "one":
             L.set_manual(self.data, id, cat)
             self.save()

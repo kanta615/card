@@ -2,7 +2,7 @@
 """
 Card Management.py
 ======================================
-更新日: 2026-11-20
+更新日: 2026-11-22
 楽天カード・イオンカード 使用管理ツール
 起動: python "Card Management.py"   （ファイル名に空白があるため引用符で囲む）
 
@@ -12,6 +12,8 @@ Card Management.py
 データ: PostgreSQL のDB「card_management」（接続設定は card_db_config.py）
 
 ■ 変更履歴
+○ 2026-11-22 v1.5 2つ目を起動しようとしたら、起動せずに今の窓を前に出す（2つの窓がそれぞれ古いデータを持ち、片方の変更が
+  もう片方に出ない・あとから保存した方で消える、を防ぐ）。
 ○ 2026-11-20 v1.4 アプリを起動したら、裏側でDBのバックアップを動かす（db_backup.run_on_startup：今日まだなら2分待ってから。1日1回）。
 ○ 2026-11-04 v1.3 起動したときの横幅を 1200 に。
 ○ 2026-11-04 v1.2 起動したときの横幅を 1100 → 1140 に（左右の灰色の余白を、今の2倍くらいに）。
@@ -227,9 +229,49 @@ def start_backup():
     threading.Thread(target=work, daemon=True).start()
 
 
+SINGLE_KEY = "CardManagement_single_instance"
+
+
+def already_running():
+    """すでに Card Management が動いていれば、その窓を前に出すよう頼んで True を返す。"""
+    from PyQt6.QtNetwork import QLocalSocket
+    s = QLocalSocket()
+    s.connectToServer(SINGLE_KEY)
+    if s.waitForConnected(500):
+        s.write(b"show")
+        s.flush()
+        s.waitForBytesWritten(500)
+        s.disconnectFromServer()
+        return True
+    return False
+
+
+def listen_single(win):
+    """2つ目の起動から「前に出して」を受け取る。"""
+    from PyQt6.QtNetwork import QLocalServer
+    QLocalServer.removeServer(SINGLE_KEY)                 # 前に落ちたときの残りを片付ける
+    srv = QLocalServer(win)
+
+    def on_new():
+        c = srv.nextPendingConnection()
+        if c:
+            c.readAll()
+            c.close()
+        win.setWindowState((win.windowState() & ~Qt.WindowState.WindowMinimized) | Qt.WindowState.WindowActive)
+        win.show()
+        win.raise_()
+        win.activateWindow()
+    srv.newConnection.connect(on_new)
+    srv.listen(SINGLE_KEY)
+    return srv
+
+
 def main():
     print("[%s] 起動します ..." % APP_TITLE)
     qapp = QApplication(sys.argv)
+    if already_running():                                  # 2つ目は起動しない（今の窓を前に出す）
+        print("[%s] すでに起動しています。今の窓を前に出しました。" % APP_TITLE)
+        return 0
     try:        # Windows のダークモードでもライト表示にする（Qt 6.8 以降）
         qapp.styleHints().setColorScheme(Qt.ColorScheme.Light)
     except Exception:
@@ -260,6 +302,7 @@ def main():
     win = MainWindow(app)
     app.capture = lambda: capture_screens(win)                   # 「スキャン」ボタンで画面を撮る
     app.pdf = make_pdf                                           # 印刷タブの「PDF作成」
+    win._single = listen_single(win)                             # 2つ目の起動を受け付けない
     start_backup()                                               # 起動したら、裏側でバックアップ（今日まだなら）
     win.show()
     return qapp.exec()

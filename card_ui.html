@@ -2,8 +2,12 @@
 <!--
 =============================================
 card_ui.html
-更新日: 2026-11-17
+更新日: 2026-11-26
 変更履歴:
+  2026-11-26 v8.4 ルールタブの明細に「分析に加えるか」（金額とメモの間。現金タブと同じ考え方）。月間分析（予算と比べたコメントの行の右）と
+                  年間分析（年のナビの右）に「分析に加えないものも表示」ボタン：押したときだけ全部の支払いで計算し直す（もう一度押すと戻る）。
+                  タブを開いたときは、これまでどおり加えるものだけ。
+  2026-11-23 v8.3 色帯の説明を変更（85〜93 オレンジ、93〜100 ブラウン）。レッドは100％を超えた禁止エリアだけ。
   2026-11-17 v8.2 月間のブロックの並び：1行目に ％・先月昨年・利用／目標（左）と残り（右）、2行目にカードごとの利用額（左）と あと○円/日（右）、その下に今日の日数と理想ライン。
   2026-11-17 v8.1 月間分析の「月間」：％の右に先月・昨年、「あと○円/日」の行の右にカードごとの利用額（楽天JCB・楽天VISA・イオン）。
   2026-11-15 v8.0 ページと照合：ページの「お支払い予定金額」と一覧の合計を比べ、「同額です」か「−320円 合致しませんでした」を出す（内訳つき）。返金はマイナスで出す。
@@ -441,6 +445,13 @@ div.catrow:hover{background:none}
 .mabill-total small{font-size:12px;color:var(--sub);margin-left:4px}
 .maverdict{font-size:18px;font-weight:700;margin-top:6px}
 .maverdict:empty{display:none}
+.mavrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.mavrow .allbtn{margin-left:auto}
+.allbtn[aria-pressed="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}
+.allnote{font-size:13px;color:var(--accent);font-weight:700;margin-top:4px}
+.allnote:empty{display:none}
+.incsel{font:inherit;font-size:13px}
+tr.item.noan td.num{text-decoration:line-through;color:var(--errInk)}
 .maverdict.good{color:var(--okInk)} .maverdict.bad{color:var(--errInk)}
 .mstate{margin-left:auto;font-size:13px;color:var(--sub);white-space:nowrap}
 .pdfdrops{display:flex;gap:10px;flex:0 0 auto;margin-left:auto}
@@ -704,7 +715,8 @@ tr.splitrow .shopcell .sub{font-size:11px}
           </label>
         </div>
       </div>
-      <div class="maverdict" id="maVerdict"></div>
+      <div class="mavrow"><div class="maverdict" id="maVerdict"></div><button class="btn ghost small allbtn" id="maAll" aria-pressed="false">分析に加えないものも表示</button></div>
+      <div class="allnote" id="maAllNote"></div>
       <div class="pdfmsg" id="pdfMsg"></div>
       <label class="malbl">タイトル <span class="sub">（20文字まで）</span></label>
       <input id="maNote" class="mtitle" maxlength="20" placeholder="この月をひとことで（例：旅行で外食が多かった）">
@@ -852,7 +864,7 @@ tr.splitrow .shopcell .sub{font-size:11px}
         <button aria-pressed="false" data-f="rakuten_visa">楽天VISA</button>
         <button aria-pressed="false" data-f="aeon">イオン</button>
       </div>
-      <div class="scroll"><table class="grp" id="ruleGrp"><thead><tr><th>科目／利用日</th><th>カード</th><th>店名</th><th>区分</th><th class="num">金額</th><th style="width:26%">メモ</th></tr></thead><tbody></tbody></table></div>
+      <div class="scroll"><table class="grp" id="ruleGrp"><thead><tr><th>科目／利用日</th><th>カード</th><th>店名</th><th>区分</th><th class="num">金額</th><th>分析に加えるか</th><th style="width:24%">メモ</th></tr></thead><tbody></tbody></table></div>
     </div>
   </section>
 
@@ -878,12 +890,13 @@ tr.splitrow .shopcell .sub{font-size:11px}
       <span class="ylab" id="yLabel"></span>
       <button class="mnav" id="yNext" aria-label="次の年">▶</button>
       <button class="btn ghost small" id="yNow">今年</button>
-      <span class="sub" id="yStamp" style="margin-left:auto"></span>
+      <button class="btn ghost small allbtn" id="yAll" aria-pressed="false" style="margin-left:auto">分析に加えないものも表示</button>
+      <span class="sub" id="yStamp"></span>
     </div>
     <div class="panel"><h2 id="yKpiTitle">年のまとめ</h2><div class="ykpis" id="yKpis"></div></div>
     <div class="panel">
       <div class="row" style="justify-content:space-between;margin-bottom:6px"><h2 style="margin:0">予算の達成表</h2>
-        <div class="band"><i style="background:#7B5CD6"></i>0〜30％<i style="background:#2F8FE0"></i>30〜50<i style="background:#2BB673"></i>50〜70<i style="background:#F2C230"></i>70〜85<i style="background:#E5484D"></i>85〜100<i style="background:repeating-linear-gradient(-45deg,#E5484D 0 4px,#555A60 4px 5px)"></i>100〜149％<i style="background:repeating-linear-gradient(-45deg,#8B1E24 0 4px,#555A60 4px 5px)"></i>150％以上（禁止エリア）</div></div>
+        <div class="band"><i style="background:#7B5CD6"></i>0〜30％<i style="background:#2F8FE0"></i>30〜50<i style="background:#2BB673"></i>50〜70<i style="background:#F2C230"></i>70〜85<i style="background:#F28C28"></i>85〜93<i style="background:#8B5A2B"></i>93〜100<i style="background:repeating-linear-gradient(-45deg,#E5484D 0 4px,#555A60 4px 5px)"></i>100〜149％<i style="background:repeating-linear-gradient(-45deg,#8B1E24 0 4px,#555A60 4px 5px)"></i>150％以上（禁止エリア）</div></div>
       <div class="scroll"><table class="ym-tbl" id="yTable"><thead></thead><tbody></tbody></table></div>
       <p class="note">マスを押すと、月間分析タブのその月に移ります。点線のマスはまだ来ていない月、「—」はデータの無い月です。グレーの斜線は予算を超えた月（禁止エリア）です。支払額の「請求額」は、カード会社の請求額の履歴を取り込んだ月です。</p>
     </div>
@@ -1218,7 +1231,9 @@ function yYear(c) {
                         : `<td class="ym-cell ym-year" title="利用 ${U.yen(c.act)}"><b>${pctText(c.pct)}</b><small>${mt}</small></td>`;
 }
 async function renderYear(step) {
-  const y = await api('year', { year: state.yr, step: step || 0 });
+  const all = !!state.yall;                                         // 「分析に加えないものも表示」を押したときだけ全部で計算
+  const y = await api('year', { year: state.yr, step: step || 0, all });
+  $('#yAll').setAttribute('aria-pressed', String(all)); $('#yAll').textContent = all ? '分析に加えるものだけ表示' : '分析に加えないものも表示';
   state.yr = y.year;
   $('#yLabel').textContent = `${y.year}年`;
   $('#yPrev').disabled = !y.has_prev; $('#yNext').disabled = !y.has_next;
@@ -1437,17 +1452,18 @@ async function cashUpdate(id, f) {
 }
 
 /* ── 明細の行（明細タブ・ルールタブ共通） ── */
-function groupRowsHtml(groups, editCat, categories, flagCol) {           // flagCol：明細タブだけ「注目」の欄を出す
-  const fc = flagCol ? '<td></td>' : '';
+function groupRowsHtml(groups, editCat, categories, flagCol, incCol) {   // flagCol：明細タブだけ「注目」、incCol：ルールタブだけ「分析に加えるか」
+  const fc = flagCol ? '<td></td>' : '', ic = incCol ? '<td></td>' : '';
   return groups.map(g =>
-    `<tr class="cat" data-cat="${U.esc(g.cat)}"><td>${U.esc(g.cat)}${g.group ? `<span class="grptag">${U.esc(g.group)}</span>` : ''}</td><td class="cnt">${g.n}件</td><td></td><td></td>${fc}<td class="num">${U.yen(g.sum)}</td><td></td></tr>` +
-    g.items.map(t => `<tr class="item${t.split ? ' splitrow' : ''}" data-cat="${U.esc(g.cat)}"><td>${U.slash(t.date)}</td><td>${tagCard(t.card)}</td><td class="shopcell" data-id="${t.id}" data-shop="${U.esc(t.shop_raw || t.shop)}" data-amount="${t.amount}">${U.esc(t.shop)}${t.new ? '<span class="newtag">NEW</span>' : ''}${t.split ? ` <span class="tag plan">分割払い ${t.split.k}/${t.split.n}回目</span><div class="sub">購入 ${U.slash(t.split.used)}${t.split.pay ? `・${U.md(t.split.pay)}払い` : ''}（月々の支払額）</div>` : (t.pay_n > 1 ? ` <span class="tag plan">${t.pay_n}回払い</span>` : '')}${!editCat && !t.split ? ` <button class="linkbtn editbtn" data-edit="${t.id}" title="店名・金額を直す">直す</button>` : ''}</td>
+    `<tr class="cat" data-cat="${U.esc(g.cat)}"><td>${U.esc(g.cat)}${g.group ? `<span class="grptag">${U.esc(g.group)}</span>` : ''}</td><td class="cnt">${g.n}件</td><td></td><td></td>${fc}<td class="num">${U.yen(g.sum)}</td>${ic}<td></td></tr>` +
+    g.items.map(t => `<tr class="item${t.split ? ' splitrow' : ''}${incCol && !t.include ? ' noan' : ''}" data-cat="${U.esc(g.cat)}"><td>${U.slash(t.date)}</td><td>${tagCard(t.card)}</td><td class="shopcell" data-id="${t.id}" data-shop="${U.esc(t.shop_raw || t.shop)}" data-amount="${t.amount}">${U.esc(t.shop)}${t.new ? '<span class="newtag">NEW</span>' : ''}${t.split ? ` <span class="tag plan">分割払い ${t.split.k}/${t.split.n}回目</span><div class="sub">購入 ${U.slash(t.split.used)}${t.split.pay ? `・${U.md(t.split.pay)}払い` : ''}（月々の支払額）</div>` : (t.pay_n > 1 ? ` <span class="tag plan">${t.pay_n}回払い</span>` : '')}${!editCat && !t.split ? ` <button class="linkbtn editbtn" data-edit="${t.id}" title="店名・金額を直す">直す</button>` : ''}</td>
       <td class="kubun">${editCat ? `<select class="catsel" data-shop="${U.esc(t.shop)}" data-id="${t.id}" aria-label="${U.esc(t.shop)}の区分">${categories.concat(t.uncat ? ['未分類'] : []).map(c => `<option ${c === g.cat ? 'selected' : ''}>${U.esc(c)}</option>`).join('')}</select>${t.manual ? ` <span class="kind ui">手動</span> <button class="linkbtn" data-unmanual="${t.id}">解除</button>` : ''}`
                                   : U.esc(g.cat) + (t.manual ? ' <span class="kind ui">手動</span>' : '')}</td>
       ${flagCol ? `<td class="flagcell${t.flag ? ' on' : ''}"><label><input type="checkbox" class="flagchk" data-flag="${t.id}" ${t.flag ? 'checked' : ''} aria-label="${U.esc(t.shop)}に注目"><span class="flagtxt">注目</span></label></td>` : ''}
       <td class="num">${U.yen(t.amount)}</td>
+      ${incCol ? `<td><select class="incsel" data-inc="${t.id}" aria-label="${U.esc(t.shop)}を分析に加えるか"><option value="1"${t.include ? ' selected' : ''}>加える</option><option value="0"${t.include ? '' : ' selected'}>加えない</option></select></td>` : ''}
       <td><input class="memo" data-memo="${t.id}" value="${U.esc(t.memo)}" placeholder="メモ" aria-label="${U.esc(t.shop)}のメモ"></td></tr>`).join('')
-  ).join('') || `<tr><td colspan="${flagCol ? 7 : 6}" class="sub">この月の明細はありません。◀ ▶ で月を切り替えてください。</td></tr>`;
+  ).join('') || `<tr><td colspan="${6 + (flagCol ? 1 : 0) + (incCol ? 1 : 0)}" class="sub">この月の明細はありません。◀ ▶ で月を切り替えてください。</td></tr>`;
 }
 const listTotal = (ym, n, sum) => `${U.ymLabel(ym)}　${n}件・${U.yen(sum)}`;
 /* 月が替わった直後：今月のご利用がまだ1件も無ければ、明細タブ・ルールタブは先月を出す（月ごとに1回だけ） */
@@ -1515,6 +1531,7 @@ function placeMonthHead(tab) {                                     // 開いて�
 }
 async function fillMonthHead(d) {
   d = d || await api('month', { ym: state.ym });
+  if (state.tab !== 'month') { $('#maAll').classList.add('hidden'); $('#maAllNote').textContent = ''; }   // ボタンは月間分析タブだけ
   const i = d.info;
   const st = i.state === 'future' ? 'まだ始まっていない月です'
     : (i.state === 'cur' ? `今日で${i.day}日目／${i.dim}日（理想ライン ${i.ideal}％：明細は${i.lag}日遅れで入るので${i.lag_day}日分で引いています）` : `締まった月です（${i.dim}日間）`);
@@ -1539,11 +1556,15 @@ async function fillMonthHead(d) {
 }
 async function renderMonthAn() {
   placeMonthHead('month');
-  const d = await api('month', { ym: state.ym });
+  const all = !!state.mall;                                         // 「分析に加えないものも表示」を押したときだけ全部で計算
+  const d = await api('month', { ym: state.ym, all });
   const stateText = await fillMonthHead(d);
-  fillMonthPanel(await api('month_summary', { ym: state.ym }));
+  const ab = $('#maAll'); ab.classList.remove('hidden');
+  ab.setAttribute('aria-pressed', String(all)); ab.textContent = all ? '分析に加えるものだけ表示' : '分析に加えないものも表示';
+  $('#maAllNote').textContent = all ? `全部の支払いで表示しています（分析に加えない ${d.n_excluded.n}件・${U.yen(d.n_excluded.sum)} を含む）` : '';
+  fillMonthPanel(await api('month_summary', { ym: state.ym, all }));
   $('#mState').textContent = stateText;
-  const c = await api('cat_chart', { ym: state.ym, card: state.chartf || 'all' });
+  const c = await api('cat_chart', { ym: state.ym, card: state.chartf || 'all', all });
   const wt = c.with_target, top = Math.max(1, ...c.cats.map(x => Math.max(x.sum, wt ? x.target : 0)));
   $('#catTotal').textContent = `${U.ymLabel(c.ym)}　${c.n}件・${U.yen(c.sum)}`;
   $('#catChart').innerHTML = c.cats.map(x => { const over = wt && x.target > 0 && x.sum > x.target;
@@ -1733,8 +1754,8 @@ async function renderRules() {
   $('#ruleTable tbody').innerHTML = d.rules.map((r, i) => `<tr class="${state.lastRule === r.id ? 'new' : ''}"><td class="num">${i + 1}</td><td>${r.id}</td><td>部分一致「${U.esc(r.match)}」</td><td>${U.esc(r.cat)}</td>
       <td><span class="kind ${r.kind === '画面で追加' ? 'ui' : (r.kind === '追加' ? 'add' : 'init')}">${r.kind}</span>${r.kind === '画面で追加' && r.when ? `<div class="sub">${r.when.slice(5).replace('-', '/')}</div>` : ''}</td>
       <td class="num">${r.n}</td><td class="num">${U.yen(r.sum)}</td></tr>`).join('');
-  $('#ruleListTotal').textContent = listTotal(d.ym, d.n, d.sum);
-  $('#ruleGrp tbody').innerHTML = groupRowsHtml(d.groups, true, d.categories);
+  $('#ruleListTotal').textContent = listTotal(d.ym, d.n, d.sum) + (d.out_sum ? `（うち分析に加えない ${U.yen(d.out_sum)}）` : '');
+  $('#ruleGrp tbody').innerHTML = groupRowsHtml(d.groups, true, d.categories, false, true);
   document.querySelectorAll('#ruleFilter button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.f === state.listf)));
 }
 
@@ -1799,7 +1820,9 @@ window.addEventListener('unhandledrejection', e => { console.error('[js] ' + (e.
 /* ── 操作 ── */
 let fillSearchMonths = async () => {}, loadTags = async () => {};
 function wire() {
-  document.querySelectorAll('#tabs button[data-tab]').forEach(b => b.onclick = () => { state.tab = b.dataset.tab; render(); });
+  document.querySelectorAll('#tabs button[data-tab]').forEach(b => b.onclick = () => { state.tab = b.dataset.tab; state.mall = state.yall = false; render(); });
+  $('#maAll').onclick = () => { state.mall = !state.mall; renderMonthAn(); };
+  $('#yAll').onclick = () => { state.yall = !state.yall; renderYear(0); };
   $('#mPrev').onclick = () => render(-1);
   $('#mNext').onclick = () => render(1);
   $('#mNow').onclick = async () => { const n = await api('now'); state.ym = n.ym; render(); };
@@ -1995,6 +2018,13 @@ function wire() {
     timers[id] = setTimeout(() => api('save_memo', { id, memo: v }), 400);
   }));
   $('#ruleGrp').addEventListener('change', async e => {
+    if (e.target.dataset.inc) {                                    // 分析に加えるか
+      const r = await api('set_include', { id: e.target.dataset.inc, on: e.target.value === '1' });
+      await render();
+      $('#ruleMsg').innerHTML = r.ok ? `<div class="msg ok">${r.include ? '分析に加えました。' : '分析に加えないにしました（月間分析・年間分析の「分析に加えないものも表示」で見られます）。'}</div>`
+                                     : `<div class="msg err">${U.esc(r.message)}</div>`;
+      return;
+    }
     const shop = e.target.dataset.shop; if (!shop) return;
     const mode = document.querySelector('input[name=fixMode]:checked').value;
     const r = await api('change_category', { id: e.target.dataset.id, shop, cat: e.target.value, mode });

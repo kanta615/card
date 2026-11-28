@@ -1,10 +1,13 @@
 # -*- coding: utf-8 -*-
 # =============================================
 # tests/test_card_logic.py
-# 更新日: 2026-11-14
+# 更新日: 2026-11-15
 # 変更履歴:
 #   2026-10-10 v0.1 新規作成。仕様書 v0.3「12. テストの基準値」を R1.csv・ion.csv で確かめる。
 #   2026-10-17 v3.9 店名の検索で横棒の文字の違いを同じに扱うことと、期間での絞り込みを追加。
+#   2026-11-15 v7.3 「あと○円/日」の残り日数を、今日を含めた月末までの日数に戻した（期待値を直した）。
+#   2026-11-15 v7.2 前の月の「お支払い金額」が並ぶページでも、その月の「お支払い予定金額（未確定）」を読むことを追加。
+#   2026-11-15 v7.1 ページの「¥ 6,050金額調整あり」（返金＝マイナス）と「お支払い予定金額」の照合を追加。
 #   2026-11-14 v7.0 現金の手入力（add_cash・update_cash・delete_cash・cash_list）を追加。
 #   2026-11-10 v6.9 データの遅れを6日に：理想ラインと「あと○円/日」の期待値を直した。
 #   2026-11-06 v6.8 楽天VISA（rakuten_visa）を加えた：期待値を直し、VISAの取込・置き換え・請求書PDFのテストを追加。
@@ -447,9 +450,9 @@ class TestEnaviWebCopy(unittest.TestCase):
     def test_read(self):
         r, e, n = csv_loader.read_enavi_web(self.text)
         one = [x for x in r if not x["pay"].startswith("分割")]
-        self.assertEqual((len(one), len(e), sum(x["amount"] for x in one)), (115, 0, 352047))
+        self.assertEqual((len(one), len(e), sum(x["amount"] for x in one)), (115, 0, 352047 - 795 * 2))   # 読んだ時点では金額調整あり＝マイナス
         self.assertEqual((n["installments"], n["statement"]["pay_ym"]), (3, "2026-10"))
-        self.assertEqual([(a["date"], a["amount"]) for a in n["adjusted"]], [("2026-09-05", 795)])   # 金額調整あり
+        self.assertEqual([(a["date"], a["amount"]) for a in n["adjusted"]], [("2026-09-05", -795)])   # 金額調整あり（符号は取込で確かめる）
         inst = sorted((x["date"], x["amount"], x["first_pay"]) for x in r if x["pay"].startswith("分割"))
         self.assertEqual(inst, [("2025-08-16", 67241, "2025-09"), ("2025-08-19", 34939, "2025-09"), ("2026-05-26", 12800, "2026-07")])
 
@@ -501,6 +504,14 @@ class TestEnaviWebCopy(unittest.TestCase):
     def test_full_copy_drops_nothing(self):
         p = L.plan_import(self.d, "rakuten", "clip", self.text, reader=csv_loader.read_enavi_web)
         self.assertEqual(len(p["dropped"]), 0)                               # 全体をコピーすれば外れる明細は無い
+
+    def test_adjust_sign_by_pay_total(self):
+        d = L.CardData().ensure()
+        L.commit_import(d, L.plan_import(d, "rakuten", "enavi202609.csv", csv_loader.read_text(os.path.join(HERE, "enavi202609.csv"))))
+        p = L.plan_import(d, "rakuten", "clip", self.text, reader=csv_loader.read_enavi_web)
+        self.assertEqual(p["adjust_sign"], 1)                                 # このページは ¥795 をプラスで数えるとお支払い金額 ¥361,016 に合う
+        L.commit_import(d, p)
+        self.assertEqual(L.statement_rows(d, "rakuten", "2026-10")["total"], 361016)
 
     def test_not_statement(self):
         p = L.plan_import(self.d, "rakuten", "clip", "メニュー\nお知らせ\n2026/10/11 更新", reader=csv_loader.read_enavi_web)
@@ -585,7 +596,7 @@ class TestYearSummary(unittest.TestCase):
         y = L.year_summary(d, "2026", "2026-10-11")
         m = {r["ym"]: r for r in y["months"]}
         self.assertEqual([r["total"]["state"] for r in y["months"]][:8], ["none"] * 7 + ["ok"])
-        self.assertEqual((m["2026-09"]["act"], m["2026-09"]["target"], m["2026-09"]["total"]["over"]), (300869, 300000, True))
+        self.assertEqual((m["2026-09"]["act"], m["2026-09"]["target"], m["2026-09"]["total"]["over"]), (300869, 300000, False))   # 100.3％は「100％」なので禁止エリアにしない
         self.assertEqual((m["2026-11"]["total"]["state"], m["2026-11"]["pay"]), ("future", 90743))   # 11月の引き落とし予定
         self.assertEqual(m["2026-10"]["pay"], 275006)
         self.assertEqual(m["2026-10"]["cats"]["Amazon"]["state"], "notgt")                           # 目標なし
@@ -730,8 +741,8 @@ class TestScan(unittest.TestCase):
         with open(os.path.join(HERE, "enavi_web_copy.txt"), encoding="utf-8") as f:
             recs = csv_loader.read_enavi_web(f.read())[0]
         self.rows = [{"date": r["date"].replace("-", "/"), "shop": r["shop_raw"], "user": r["user"], "pay": r["pay"],
-                      "times": None, "amount": None if r["pay"].startswith("分割") else r["amount"],
-                      "orig_amount": r["amount"] if r["pay"].startswith("分割") else None} for r in recs]
+                      "times": None, "amount": None if r["pay"].startswith("分割") else abs(r["amount"]) if r.get("adjust") else r["amount"],
+                      "orig_amount": r["amount"] if r["pay"].startswith("分割") else None, "adjusted": bool(r.get("adjust"))} for r in recs]
 
     def test_reply_parse(self):
         reply = "```json\n" + json.dumps({"pay_title": "2026年10月27日お支払い分", "rows": self.rows[:2]}, ensure_ascii=False) + "\n```"
@@ -742,7 +753,7 @@ class TestScan(unittest.TestCase):
         text = self.sr.rows_to_enavi_text(self.rows, "2026年10月27日お支払い分")
         r, e, n = csv_loader.read_enavi_web(text)
         one = [x for x in r if not x["pay"].startswith("分割")]
-        self.assertEqual((len(one), len(e), sum(x["amount"] for x in one), n["installments"]), (115, 0, 352047, 3))
+        self.assertEqual((len(one), len(e), sum(x["amount"] for x in one), n["installments"]), (115, 0, 352047 - 795 * 2, 3))   # 金額調整あり＝マイナスで読む
 
     def test_merge_overlap(self):
         a, b = self.rows[:60], self.rows[50:]                         # 2回に分けて撮り、10行が重なった
@@ -953,7 +964,7 @@ class TestBudgetV2(unittest.TestCase):
         self.assertEqual(o[i:i + 4], ["ドラッグストア", "Amazon", "日用品", "事業経費"])   # 共同枠は続けて
         self.assertIsNone(L.group_of(d, "保険"))
         x = L.per_day_left(87030, "2026-10", "2026-10-17")
-        self.assertEqual((x["days"], x["per_day"]), (20, 4352))                         # 6日遅れ：10/11まで入っているとみなし、12日〜31日の20日
+        self.assertEqual((x["days"], x["per_day"]), (15, 5802))                         # 17日〜31日の15日（今日を含む）
         self.assertEqual(L.per_day_left(-100, "2026-10", "2026-10-31")["over"], True)
         self.assertIsNone(L.per_day_left(1000, "2026-09", "2026-10-17"))                 # 締まった月は出さない
         for c, n in (("rakuten", "R1.csv"), ("aeon", "ion.csv")):
@@ -1374,7 +1385,7 @@ class TestLagAndNew(unittest.TestCase):
         self.assertEqual(L.DATA_LAG_DAYS, 6)
         self.assertEqual([L.lag_day("2026-11", x) for x in ("2026-11-01", "2026-11-06", "2026-11-07", "2026-11-20")], [0, 0, 1, 14])
         self.assertEqual((L.lag_day("2026-10", "2026-11-03"), L.lag_day("2026-12", "2026-11-03")), (31, 0))
-        self.assertEqual([L.per_day_left(30000, "2026-11", x)["days"] for x in ("2026-11-02", "2026-11-20", "2026-11-30")], [30, 16, 6])
+        self.assertEqual([L.per_day_left(30000, "2026-11", x)["days"] for x in ("2026-11-02", "2026-11-15", "2026-11-30")], [29, 16, 1])   # ヘッダーの残り日数と同じ
         d = L.CardData().ensure()
         self.assertEqual(L.month_plain(d, "2026-11", "2026-11-03")["ideal_pct"], 0)
 
@@ -1399,6 +1410,46 @@ class TestLagAndNew(unittest.TestCase):
         d = L.CardData().ensure()
         d.txns.append({"id": "x", "card": "rakuten", "date": "2026-10-02", "shop": "ダイエー", "amount": 100, "imported_at": "2026-11-02 10:00"})
         self.assertFalse(L.is_new(d, d.txns[0]))                                                   # この版より前の取り込みは NEW にしない
+
+
+class TestPayTotalCheck(unittest.TestCase):
+    PAGE = ("2026年12月28日お支払い分\nお支払い予定金額\n¥ 2,630\n\n"
+            "2026/11/05\nJCB国内利用　JCB ユニクロ\n家族\n1回払い\n¥ 6,050金額調整あり\n支払金額を変更する\n\n"
+            "2026/11/02\nローソン\n家族\n1回払い\n¥ 540\n支払金額を変更する\n\n"
+            "2026/11/01\nJCB国内利用　JCB ユニクロ\n家族\n1回払い\n¥ 6,050\n支払金額を変更する\n\n"
+            "2026/11/01\nダイエー\n家族\n1回払い\n¥ 2,090\n支払金額を変更する\n")
+
+    def test_refund_and_total(self):
+        recs, errors, notes = csv_loader.read_enavi_web(self.PAGE)
+        self.assertEqual(errors, [])
+        self.assertEqual(sorted(r["amount"] for r in recs), [-6050, 540, 2090, 6050])            # 金額調整あり＝マイナス
+        self.assertEqual(notes["statement"]["pay_total"], 2630)
+        d = L.CardData().ensure()
+        L.commit_import(d, L.plan_import(d, "rakuten", "copy", self.PAGE, reader=csv_loader.read_enavi_web))
+        c = L.compare_statement(d, "rakuten", "2026-12", recs, pay_total=2630)
+        self.assertEqual((c["app_total"], c["diff"], c["page_refund"]), (2630, 0, -6050))        # 同額
+        c = L.compare_statement(d, "rakuten", "2026-12", recs, pay_total=2950)
+        self.assertEqual(c["diff"], -320)                                                         # −320円
+        L.commit_import(d, L.plan_import(d, "rakuten", "copy", self.PAGE, reader=csv_loader.read_enavi_web))
+        self.assertEqual(L.statement_rows(d, "rakuten", "2026-12")["total"], 2630)                # 取り込み直しても同じ
+
+
+class TestPayTotalUnconfirmed(unittest.TestCase):
+    def test_pick_this_months_total_and_fix_refund(self):
+        top = ("2026年11月27日お支払い分\nお支払い金額\n¥ 219,771\n2026年12月28日お支払い分\nお支払い予定金額\n未確定\n2,630 円\n\n")
+        page = top + TestPayTotalCheck.PAGE.split("\n\n", 1)[1]
+        r, e, n = csv_loader.read_enavi_web(page)
+        self.assertEqual(n["statement"], {"pay_ym": "2026-12", "pay_total": 2630, "pay_total_note": "未確定"})
+        d = L.CardData().ensure()
+        plus = page.replace("¥ 6,050金額調整あり", "¥ 6,050")                       # 前の版でプラスとして入っていた
+        L.commit_import(d, L.plan_import(d, "rakuten", "copy", plus.replace("未確定\n2,630 円", ""), reader=csv_loader.read_enavi_web))
+        self.assertEqual(L.statement_rows(d, "rakuten", "2026-12")["total"], 14730)
+        p = L.plan_import(d, "rakuten", "copy", page, reader=csv_loader.read_enavi_web)
+        self.assertEqual(p["adjust_sign"], -1)                                         # 未確定の予定金額に合うのはマイナス
+        L.commit_import(d, p)
+        self.assertEqual(L.statement_rows(d, "rakuten", "2026-12")["total"], 2630)
+        c = L.compare_statement(d, "rakuten", "2026-12", r, pay_total=2630)
+        self.assertEqual(c["diff"], 0)
 
 
 class TestCash(unittest.TestCase):
@@ -1560,7 +1611,7 @@ class TestBar(unittest.TestCase):
     def test_colors(self):
         self.assertEqual(L.band_color(20), "#4F5BD5")
         self.assertEqual(L.band_color(120), L.FORBID_COLOR)
-        self.assertEqual([L.band_color(x) for x in (100, 149.9, 150, 210)], ["#E5484D", "forbid", "forbid2", "forbid2"])
+        self.assertEqual([L.band_color(x) for x in (100, 100.4, 100.6, 149.4, 149.6, 210)], ["#8B5A2B", "#8B5A2B", "forbid", "forbid", "forbid2", "forbid2"])
         self.assertEqual([L.bar_model(x)["over_level"] for x in (90, 120, 150)], [0, 1, 2])
         m = L.bar_model(115)
         self.assertEqual((len(m["segs"]), m["over"], m["beyond"]), (7, 115, False))
@@ -1568,3 +1619,41 @@ class TestBar(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+
+class TestInAnalysis(unittest.TestCase):
+    """分析に加えるか（カードの明細・現金）"""
+
+    def _data(self):
+        d = L.CardData()
+        d.txns = [{"id": "t1", "card": "rakuten", "date": "2026-10-05", "shop": "A", "shop_raw": "A", "amount": 1000, "pay": "1回払い"},
+                  {"id": "t2", "card": "rakuten", "date": "2026-10-06", "shop": "B", "shop_raw": "B", "amount": 2000, "pay": "1回払い"}]
+        return d
+
+    def test_card_toggle(self):
+        d = self._data()
+        self.assertTrue(L.in_analysis(d, "t2"))
+        self.assertFalse(L.set_in_analysis(d, "t2", False))
+        self.assertEqual(L.actual(L.analysis_data(d), "2026-10-01", "2026-10-31"), 1000)
+        self.assertEqual(L.actual(L.analysis_data(d, True), "2026-10-01", "2026-10-31"), 3000)
+        self.assertEqual(len(d.txns), 2)                                    # もとのデータは変えない
+        self.assertEqual(L.excluded_count(d, "2026-10"), {"n": 1, "sum": 2000})
+        self.assertTrue(L.set_in_analysis(d, "t2", True))
+        self.assertIs(L.analysis_data(d), d)
+
+    def test_cash(self):
+        d = self._data()
+        cid = L.add_cash(d, "2026-10-18", "デンキ", "光熱費", 5000, include=False)
+        self.assertFalse(L.in_analysis(d, cid))
+        self.assertEqual(L.actual(L.analysis_data(d), "2026-10-01", "2026-10-31"), 3000)
+        a = L.analysis_data(d, True)
+        self.assertEqual(L.actual(a, "2026-10-01", "2026-10-31"), 8000)
+        self.assertEqual(L.classify(a, next(t for t in a.txns if t["id"] == cid))["cat"], "光熱費")
+        self.assertTrue(L.set_in_analysis(d, cid, True))
+        self.assertEqual(L.actual(L.analysis_data(d), "2026-10-01", "2026-10-31"), 8000)
+
+    def test_delete_clears(self):
+        d = self._data()
+        L.set_in_analysis(d, "t1", False)
+        L.delete_txn(d, "t1")
+        self.assertEqual(d.settings["no_analysis"], [])

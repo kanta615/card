@@ -1,8 +1,15 @@
 # -*- coding: utf-8 -*-
 # =============================================
 # card_logic.py
-# 更新日: 2026-11-17
+# 更新日: 2026-11-26
 # 変更履歴:
+#   2026-11-26 v8.0 カードの明細にも「分析に加えるか」（現金と同じ考え方）。加えない明細の id は settings["no_analysis"]。
+#                   分析で使うデータは analysis_data() の1か所で作る：ふだんは「加えない」カードの明細を外したもの、
+#                   include_all=True なら「加えない」カードの明細と現金タブだけの現金も入れた、全部の支払い。
+#                   in_analysis()・set_in_analysis()（現金なら update_cash で加える／加えないを切り替える）。
+#                   取り込み直しで置き換わった明細は「加えない」を引き継ぐ。明細を外したら印も外す。
+#   2026-11-23 v7.9 達成率の色帯で 93〜100％ をレッドからブラウン（#8B5A2B）に変更。レッドは101％以上（禁止エリア）だけにする。
+#                   色は画面に出す％（四捨五入）で決める（100.3％が「100％」なのに赤、を防ぐ）。
 #   2026-10-10 v0.1 新規作成。プレビュー v1.0（card_monitor_preview.html）の JS の Logic を Python へ移植。
 #                   店名の正規化、仕分け（手動修正 > 画面で追加したルール > 追加ルール > 初期ルール）、
 #                   置き換え方式の取込計画、分割払いの支払月按分、目標・繰越・週の区切り、
@@ -268,7 +275,7 @@ BANDS = [
     {"from": 0, "to": 15, "color": "#7B5CD6"}, {"from": 15, "to": 30, "color": "#4F5BD5"},
     {"from": 30, "to": 50, "color": "#2F8FE0"}, {"from": 50, "to": 70, "color": "#2BB673"},
     {"from": 70, "to": 85, "color": "#F2C230"}, {"from": 85, "to": 93, "color": "#F28C28"},
-    {"from": 93, "to": 100, "color": "#E5484D"},
+    {"from": 93, "to": 100, "color": "#8B5A2B"},   # 93〜100％はブラウン（赤は101％以上の禁止エリアだけ）
 ]
 FORBID_COLOR = "forbid"     # 100〜149％：画面側でレッドの禁止エリアとして描く印
 FORBID2_COLOR = "forbid2"   # 150％以上：画面側でダークレッドの禁止エリアとして描く印
@@ -292,6 +299,7 @@ def default_settings():
         "scan_fixes": {"dovo": "povo"},
         "search_tags": ["ヤマダストア-ニシノミヤテン"],
         "flags": [],
+        "no_analysis": [],                       # ルールタブで「分析に加えない」にしたカードの明細のid
         "cash_hidden": [],                       # 現金タブの「分析に加えない」現金                             # 明細タブの「注目」を付けた明細のid
         "new_batches": [],                       # NEW：直近2回の取り込み（確定）の日時
         "food_shops": list(FOOD_SHOPS),          # カレンダーの「食品購入額」で数えるスーパー   # 明細タブの「店名で検索」のタグ（押すとすぐ検索）          # スキャン（画像の読み取り）でよくある読み違い → 正しい表記
@@ -829,6 +837,8 @@ def commit_import(data, plan, at=None):
                 data.memos[nid] = data.memos[src]
             if src in data.manual:
                 data.manual[nid] = data.manual[src]
+            if src in data.settings.get("no_analysis", []):          # 「分析に加えない」も引き継ぐ
+                data.settings["no_analysis"].append(nid)
         first_at = old.get(src, {}).get("imported_at") if src else None   # 取り込み直しで置き換えた明細は、最初に取り込んだ日時のまま
         if first_at == at:                                               # 同じ回の日時と重なったら、NEW にならないよう1秒ずらす
             first_at = first_at + ":00" if len(first_at) == 16 else first_at + "*"
@@ -836,6 +846,8 @@ def commit_import(data, plan, at=None):
     for i in ids:
         data.memos.pop(i, None)
         data.manual.pop(i, None)
+    if ids and data.settings.get("no_analysis"):
+        data.settings["no_analysis"] = [i for i in data.settings["no_analysis"] if i not in ids]
     for r in plan["dup"]:
         rec = {k: v for k, v in r.items() if k != "from"}
         data.dups.append(dict(rec, id="d%d" % data.seq, dup_at=at))
@@ -1159,6 +1171,7 @@ def important(data, ym):
 
 # ── レインボーバー ─────────────────────────────────────
 def band_color(p):
+    p = js_round(p)                      # 画面に出す％（四捨五入）で色を決める：100％はブラウン、101％からレッド
     if p >= OVER2_PCT:
         return FORBID2_COLOR
     if p > 100:
@@ -1729,7 +1742,7 @@ def _cell(act, target, has, future, no_target=False):
     if no_target or target <= 0:
         return {"state": "notgt", "act": act}
     p = act / target * 100
-    return {"state": "ok", "act": act, "target": target, "pct": p, "color": band_color(p), "over": p > 100, "over2": p >= OVER2_PCT}
+    return {"state": "ok", "act": act, "target": target, "pct": p, "color": band_color(p), "over": js_round(p) > 100, "over2": js_round(p) >= OVER2_PCT}
 
 
 def _pay_fields(data, ym, pays):
@@ -2395,6 +2408,8 @@ def delete_txn(data, txn_id):
     data.txns.remove(t)
     data.memos.pop(txn_id, None)
     data.manual.pop(txn_id, None)
+    if txn_id in data.settings.get("no_analysis", []):
+        data.settings["no_analysis"].remove(txn_id)
     return t
 
 
@@ -2606,3 +2621,62 @@ def cash_list(data, ym):
     rows = sorted((cash_row(data, i) for i in ids), key=lambda r: (r["date"], r["id"]), reverse=True)
     return {"rows": rows, "n": len(rows), "sum": sum(r["amount"] for r in rows),
             "in_sum": sum(r["amount"] for r in rows if r["include"]), "out_sum": sum(r["amount"] for r in rows if not r["include"])}
+
+
+# ── 分析に加えるか（カードの明細・現金） ─────────────────────────
+def in_analysis(data, txn_id):
+    """その明細が分析に加わっているか（カードは no_analysis に無ければ加える、現金は cash_hidden に無ければ加える）。"""
+    if txn_id in data.settings.get("no_analysis", []):
+        return False
+    return not any(x["id"] == txn_id for x in data.settings.get("cash_hidden", []))
+
+
+def set_in_analysis(data, txn_id, on):
+    """分析に加える／加えないを切り替える。現金は現金タブと同じ動き（update_cash）。戻り値: 加わっているか"""
+    on = bool(on)
+    if any(x["id"] == txn_id for x in data.txns if x["card"] == CASH) or \
+            any(x["id"] == txn_id for x in data.settings.get("cash_hidden", [])):
+        return update_cash(data, txn_id, include=on)["include"]
+    if not any(x["id"] == txn_id for x in data.txns):
+        raise ValueError("その明細が見つかりません。")
+    lst = data.settings.setdefault("no_analysis", [])
+    if on and txn_id in lst:
+        lst.remove(txn_id)
+    if not on and txn_id not in lst:
+        lst.append(txn_id)
+    return txn_id not in lst
+
+
+def analysis_data(data, include_all=False):
+    """分析（明細・カレンダー・月間・年間・過去比較・AI・印刷）で使うデータ。もとの data は変えない（設定などは共有）。
+       ふだん：「分析に加えない」カードの明細を外す。include_all=True：加えない明細と、現金タブだけの現金も入れる（全部の支払い）。"""
+    if not include_all:
+        ex = set(data.settings.get("no_analysis", []))
+        if not ex:
+            return data
+        v = copy.copy(data)                                   # 浅いコピー（_today などの持ち物もそのまま）
+        v.txns = [t for t in data.txns if t["id"] not in ex]
+        return v
+    hidden = data.settings.get("cash_hidden", [])
+    if not hidden:
+        return data
+    manual, memos = dict(data.manual), dict(data.memos)
+    extra = []
+    for h in hidden:
+        extra.append(_cash_txn(data, h["id"], h["date"], h["shop"], h["amount"], h.get("at")))
+        if h.get("cat") and h["cat"] != UNCAT:
+            manual[h["id"]] = h["cat"]
+        if h.get("memo"):
+            memos[h["id"]] = h["memo"]
+    v = copy.copy(data)
+    v.txns, v.manual, v.memos = data.txns + extra, manual, memos
+    return v
+
+
+def excluded_count(data, ym):
+    """その月の「分析に加えない」明細の件数と金額（カード・現金）。"""
+    a, b = month_range(ym)
+    ex = set(data.settings.get("no_analysis", []))
+    rows = [t for t in ledger(data) if t["id"] in ex and a <= t["date"] <= b] + \
+           [x for x in data.settings.get("cash_hidden", []) if a <= x["date"] <= b]
+    return {"n": len(rows), "sum": sum(x["amount"] for x in rows)}
