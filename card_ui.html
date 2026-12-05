@@ -2,8 +2,13 @@
 <!--
 =============================================
 card_ui.html
-更新日: 2026-11-26
+更新日: 2026-11-29
 変更履歴:
+  2026-11-29 v8.6 食費を 食品購入費・外食 に分けた（合算枠「食費」）。設定の目標金額：合算枠の行は比率・初期値が区分の合計（入力なし）、
+                  その下の食品購入費・外食はそれぞれ比率・初期値を入れられる。月間分析・年間分析は合算枠を「合算：」「内訳：」と表示。
+  2026-11-29 v8.5 月間分析：上の請求額の「GOOD／残念！」を消し、下の「月間」の1行下に、月間の利用額と月間目標で再計算した評価を出す
+                  （目標以下は「順調です！」、超えたら「残念！反省してください（予算 ¥○ を ¥○ オーバー）」）。
+                  年間分析：科目の行（保険など）と支払額の間に「月間」の行（その月の利用額の合計、右端は年の合計）。
   2026-11-26 v8.4 ルールタブの明細に「分析に加えるか」（金額とメモの間。現金タブと同じ考え方）。月間分析（予算と比べたコメントの行の右）と
                   年間分析（年のナビの右）に「分析に加えないものも表示」ボタン：押したときだけ全部の支払いで計算し直す（もう一度押すと戻る）。
                   タブを開いたときは、これまでどおり加えるものだけ。
@@ -487,7 +492,8 @@ tr.item.noan td.num{text-decoration:line-through;color:var(--errInk)}
 .mhead2 .mcards{display:flex;align-items:center;gap:4px 14px;font-size:13px;flex-wrap:wrap}
 .mhead2 .mcard{white-space:nowrap} .mhead2 .mcard b{margin-left:5px}
 .mhead2 .perday{margin-left:auto;font-size:13px;white-space:nowrap}
-.mhead3{margin-top:2px}
+.mhead3{margin-top:2px;display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap}
+.mhead3 .maverdict{margin-top:0}
 #mRemain{margin-left:auto}
 .wblock .remain .perday b, #mRemain .perday b{font-size:15px}
 .grptag{font-size:11px;font-weight:400;color:var(--sub);margin-left:6px}
@@ -715,7 +721,7 @@ tr.splitrow .shopcell .sub{font-size:11px}
           </label>
         </div>
       </div>
-      <div class="mavrow"><div class="maverdict" id="maVerdict"></div><button class="btn ghost small allbtn" id="maAll" aria-pressed="false">分析に加えないものも表示</button></div>
+      <div class="mavrow"><button class="btn ghost small allbtn" id="maAll" aria-pressed="false">分析に加えないものも表示</button></div>
       <div class="allnote" id="maAllNote"></div>
       <div class="pdfmsg" id="pdfMsg"></div>
       <label class="malbl">タイトル <span class="sub">（20文字まで）</span></label>
@@ -729,7 +735,7 @@ tr.splitrow .shopcell .sub{font-size:11px}
         <label class="tgt">月間目標 <input type="number" min="0" step="1000" id="maTotalIn"> 円 <button class="btn small" id="maTotalSave">保存</button></label></div>
       <div class="barhead mhead1"><span class="pct" id="mPct"></span><span class="cmp" id="mCmp"></span><span class="nums" id="mNums"></span><span class="remain" id="mRemain"></span></div>
       <div class="mhead2"><span class="mcards" id="mCards"></span><span class="perday" id="mPerDay"></span></div>
-      <div class="mhead3"><span class="mstate" id="mState"></span></div>
+      <div class="mhead3"><span class="maverdict" id="mVerdict"></span><span class="mstate" id="mState"></span></div>
       <div class="mainbar"><div class="bar" id="mBar"></div><div class="ticks" id="mTicks"></div></div>
     </div>
     <div id="monthBlocks"></div>
@@ -1214,6 +1220,9 @@ function fillMonthPanel(M) {
   $('#mCards').innerHTML = cardsHtml;                               // 左：カードごとの利用額
   $('#mPerDay').innerHTML = P.per_day ? perDayHtml(P.per_day) : '';  // 右：あと○円/日
   $('#mBar').innerHTML = barHtml(P.bar); $('#mTicks').innerHTML = ticksHtml();
+  const v = $('#mVerdict'), V = P.verdict;                          // 月間の評価（利用額と月間目標で計算）
+  v.className = 'maverdict' + (V ? ' ' + V.key : '');
+  v.textContent = !V ? '' : V.key === 'good' ? '順調です！' : `残念！反省してください（予算 ${U.yen(V.target)} を ${U.yen(V.over)} オーバー）`;
 }
 /* ── 選んだ週のバーと全週の一覧：週間分析タブ ── */
 
@@ -1248,9 +1257,12 @@ async function renderYear(step) {
   $('#yTable thead').innerHTML = '<tr><th class="ym-rowh"></th>' + M.map(m => `<th>${Number(m.ym.slice(5))}月</th>`).join('') + '<th>月目標</th></tr>';
   let rows = '<tr><th class="ym-rowh">全体</th>' + M.map(m => yCell(m.total, m.ym)).join('') + yYear(y.totals.total) + '</tr>';
   rows += y.table_rows.map(r => { const c = r.key;
-    if (r.type === 'member') return `<tr class="ym-member"><th class="ym-rowh">${U.esc(c)}<small>共同：${U.esc(r.group)}</small></th>` + M.map(m => { const x = m.cats[c];
+    if (r.type === 'member') return `<tr class="ym-member"><th class="ym-rowh">${U.esc(c)}<small>${r.sum ? '内訳' : '共同'}：${U.esc(r.group)}</small></th>` + M.map(m => { const x = m.cats[c];
         return x.state === 'future' || x.state === 'none' ? '<td class="ym-cell ym-mem">—</td>' : `<td class="ym-cell ym-mem clk" data-ym="${m.ym}">${U.yen(x.act)}</td>`; }).join('') + '<td class="ym-cell ym-mem">—</td></tr>';
-    return `<tr${r.type === 'group' ? ' class="ym-grouprow"' : ''}><th class="ym-rowh">${U.esc(c)}${r.type === 'group' ? '<small>共同枠</small>' : ''}</th>` + M.map(m => yCell(m.cats[c], m.ym)).join('') + yYear(y.totals.cats[c]) + '</tr>'; }).join('');
+    return `<tr${r.type === 'group' ? ' class="ym-grouprow"' : ''}><th class="ym-rowh">${U.esc(c)}${r.type === 'group' ? `<small>${r.sum ? '合算' : '共同枠'}</small>` : ''}</th>` + M.map(m => yCell(m.cats[c], m.ym)).join('') + yYear(y.totals.cats[c]) + '</tr>'; }).join('');
+  rows += '<tr class="ym-payrow ym-sumrow"><th class="ym-rowh">月間<small>利用額の合計</small></th>' + M.map(m => m.has && !m.future
+      ? `<td class="ym-cell ym-pay clk" data-ym="${m.ym}">${U.yen(m.act)}</td>` : '<td class="ym-cell ym-pay">—</td>').join('')
+    + `<td class="ym-cell ym-year"><b>${U.yen(y.totals.total.act)}</b></td></tr>`;
   rows += '<tr class="ym-payrow"><th class="ym-rowh">支払額<small>引き落とし</small></th>' + M.map(m => m.pay
       ? `<td class="ym-cell ym-pay${m.future ? ' ym-plan' : ''}">${U.yen(m.pay)}${m.future ? '<small>予定</small>' : (m.pay_history ? '<small>請求額</small>' : '')}</td>` : '<td class="ym-cell ym-pay">—</td>').join('')
     + `<td class="ym-cell ym-year"><b>${U.yen(y.totals.pay)}</b></td></tr>`;
@@ -1512,7 +1524,7 @@ function perDayHtml(x) {                                           // あと○�
 function blockHtml(b, label) {
   const future = b.state === 'future';
   return `<div class="panel wblock ${b.cat ? '' : 'total'}">
-    <div class="bh"><h2>${U.esc(b.title)}${b.cat ? ` <button class="linkbtn detailbtn" data-cats="${U.esc(JSON.stringify(b.cats))}" title="明細タブで、この区分の明細を見る">詳細</button>` : ''}${b.members ? `<span class="grpm">共同：${b.members.map(U.esc).join('・')}</span>` : ''}${b.member_of ? `<span class="grpm">${U.esc(b.member_of)}の内訳（予算は${U.esc(b.member_of)}と一緒）</span>` : ''}</h2>
+    <div class="bh"><h2>${U.esc(b.title)}${b.cat ? ` <button class="linkbtn detailbtn" data-cats="${U.esc(JSON.stringify(b.cats))}" title="明細タブで、この区分の明細を見る">詳細</button>` : ''}${b.members ? `<span class="grpm">${b.sum ? '合算' : '共同'}：${b.members.map(U.esc).join('・')}</span>` : ''}${b.member_of ? `<span class="grpm">${U.esc(b.member_of)}の内訳（予算は${U.esc(b.member_of)}と一緒）</span>` : ''}</h2>
       ${b.member_of ? `<span class="tgt">${U.esc(b.member_of)}の月間目標 ${U.yen(b.target)}</span>` : b.cat ? `<label class="tgt">月間目標 <input type="number" min="0" step="1000" value="${b.input}" data-cat="${U.esc(b.cat)}"> 円 <button class="btn small" data-save="${U.esc(b.cat)}">保存</button></label>`
               : `<span class="tgt">月間目標 ${U.yen(b.month_base ?? b.base)}（${b.cats.length}科目の合計）</span>`}</div>
     <div class="barhead"><span class="pct" style="color:${future ? 'var(--sub)' : colorOf(b.color)}">${future ? '予定' : pctText(b.pct)}</span>
@@ -1545,10 +1557,6 @@ async function fillMonthHead(d) {
     return SRC[b.src] ? `${tagCard(c)} <b>${U.yen(b.amount)}</b><span class="sub">${U.md(b.pay_date)}払い・${SRC[b.src]}</span>`
                       : `${tagCard(c)} <b>—円</b><span class="sub">請求書PDFが未取込</span>`; };
   $('#maBillTotal').innerHTML = `<span class="lbl">合計</span> <b>${d.bill_total == null ? '—円' : U.yen(d.bill_total)}</b>`;
-  const v = $('#maVerdict');
-  v.className = 'maverdict' + (d.verdict ? ' ' + d.verdict : '');
-  v.textContent = d.verdict === 'good' ? `GOOD！よくできました！（予算 ${U.yen(d.budget)} 以内）`
-                : d.verdict === 'bad' ? `残念！反省してください（予算 ${U.yen(d.budget)} を ${U.yen(d.bill_total - d.budget)} オーバー）` : '';
   $('#maBillRak').innerHTML = billHtml('rakuten');
   $('#maBillVisa').innerHTML = billHtml('rakuten_visa');
   $('#maBillAeon').innerHTML = billHtml('aeon');
@@ -1777,12 +1785,18 @@ async function renderSettings() {
       <td class="num"><input type="number" min="0" step="1000" data-def="${U.esc(g.name)}" value="${g.amount_calc ?? ''}" ${g.ratio != null ? 'readonly class="calc"' : ''}>${g.ratio != null ? '<div class="sub">計算値</div>' : ''}</td>
       <td class="num"><input type="number" min="0" step="1000" data-cur="${U.esc(g.name)}" value="${mt[g.name] ?? ''}" placeholder="初期値"></td>
       <td><input class="notein" data-note="${U.esc(g.name)}" value="${U.esc(g.note || '')}" placeholder="備考"></td></tr>`;
+  const srow = g => `<tr class="grprow"><td><b>${U.esc(g.name)}</b><div class="sub">合算（下の区分の合計）</div></td>
+      <td class="num"><b>${g.ratio ?? '—'}</b> ％</td>
+      <td class="num"><b>${U.yen(g.amount_calc || 0)}</b><div class="sub">合計</div></td>
+      <td class="num"><input type="number" min="0" step="1000" data-cur="${U.esc(g.name)}" value="${mt[g.name] ?? ''}" placeholder="区分の合計"></td>
+      <td><input class="notein" data-note="${U.esc(g.name)}" value="${U.esc(g.note || '')}" placeholder="備考"></td></tr>`;
   const mrow = (c, g) => `<tr class="memrow"><td>　${U.esc(c)}</td><td class="num sub" colspan="3">${U.esc(g.name)}の予算を一緒に使います</td><td></td></tr>`;
   const done = new Set();
   $('#setTargets tbody').innerHTML = row('__all', '全体', s.default_target, mt.__all) + s.categories.map(c => { const g = groupOf(c);
     if (!g) return row(c, c, s.cat_default[c], mt[c]);
     if (done.has(g.name)) return '';
     done.add(g.name);
+    if (g.sum) return srow(g) + g.members.map(m => row(m, '　' + m, s.cat_default[m], mt[m])).join('');   // 合算枠：区分ごとに比率・初期値
     return grow(g) + g.members.map(m => mrow(m, g)).join(''); }).join('');
   $('#setTargetsNote').innerHTML = `比率の合計 ${d.check.ratio_sum}％　／　` + (d.check.over ? `<span class="neg">科目別の初期値の合計 ${U.yen(d.check.sum)} が、全体の初期値 ${U.yen(s.default_target)} を超えています（保存はできます）。</span>` : `科目別の初期値の合計 ${U.yen(d.check.sum)}`);
   $('#setImp').value = s.important; $('#setTop').value = s.top;

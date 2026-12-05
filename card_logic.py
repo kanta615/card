@@ -1,8 +1,15 @@
 # -*- coding: utf-8 -*-
 # =============================================
 # card_logic.py
-# 更新日: 2026-11-26
+# 更新日: 2026-11-29
 # 変更履歴:
+#   2026-11-29 v8.2 食費を「食品購入費」と「外食」に分ける（1回だけ food_split_v1）：今までの食費はすべて食品購入費に（区分名の変更と
+#                   同じ。ルール・手動の区分も移る）。外食はルールで後から仕訳ける。食費は「合算枠」（共同枠で sum=True）になり、
+#                   分析（月間・年間・過去比較・AI・カレンダー）はこれまでどおり食費で合算して見る。合算枠の予算は入っている区分の
+#                   予算の合計（比率は 食品購入費 32％、外食 5％）。月ごとに食費へ入れた目標は食費（合算枠）に残す。
+#                   food_per_meal・food_amount は食費（合算枠）全体で数える（food_cats）。
+#   2026-11-29 v8.1 月間分析の「月間」の評価（usage_verdict）：利用額が月間目標以下なら good、超えたら bad と超えた額。
+#                   month_plain が verdict を返す（請求額との比較の代わりに、月間の利用額で評価する）。
 #   2026-11-26 v8.0 カードの明細にも「分析に加えるか」（現金と同じ考え方）。加えない明細の id は settings["no_analysis"]。
 #                   分析で使うデータは analysis_data() の1か所で作る：ふだんは「加えない」カードの明細を外したもの、
 #                   include_all=True なら「加えない」カードの明細と現金タブだけの現金も入れた、全部の支払い。
@@ -418,6 +425,9 @@ class CardData:
                 ac[ac.index("光熱費")] = "嗜好品"
             self.settings["analysis_cats"] = list(dict.fromkeys(c for c in ac if c in self.settings["categories"]))
             done.append("analysis_v3")
+        if "food_split_v1" not in done:                             # 食費 → 食品購入費＋外食（合算枠「食費」。1回だけ）
+            split_food(self)
+            done.append("food_split_v1")
         if getattr(self, "_done_v6", False):                      # 並べ替えは共同枠ができてから行う
             self._done_v6 = False
             order = {k: n for n, k in enumerate(ANALYSIS_ORDER_V6)}
@@ -973,7 +983,8 @@ def cat_base(data, ym, cat):
     g = find_group(data, cat)
     if g is not None:
         return group_base(data, ym, g)
-    if group_of(data, cat) is not None:
+    g2 = group_of(data, cat)
+    if g2 is not None and not g2.get("sum"):            # 合算枠の区分は自分の予算を持つ
         return 0
     v = s["cat_targets"].get(ym, {}).get(cat)
     return v if v is not None else s["cat_default"].get(cat, 0)
@@ -998,7 +1009,9 @@ def group_members(data, g):
 
 
 def group_default(data, g):
-    """共同枠の毎月の初期値：比率があれば全体×比率、無ければ直接入れた金額。"""
+    """共同枠の毎月の初期値：比率があれば全体×比率、無ければ直接入れた金額。合算枠は入っている区分の初期値の合計。"""
+    if g.get("sum"):
+        return sum(data.settings["cat_default"].get(m, 0) for m in group_members(data, g))
     if g.get("ratio") is not None:
         return js_round(data.settings["default_target"] * float(g["ratio"]) / 100)
     return g.get("amount", 0)
@@ -1006,7 +1019,21 @@ def group_default(data, g):
 
 def group_base(data, ym, g):
     v = data.settings["cat_targets"].get(ym, {}).get(g["name"])
+    if v is None and g.get("sum"):                      # 合算枠：入っている区分のその月の目標の合計
+        return sum(cat_base(data, ym, m) for m in group_members(data, g))
     return v if v is not None else group_default(data, g)
+
+
+def group_ratio(data, g):
+    """共同枠の比率（合算枠は入っている区分の比率の合計。どれにも比率が無ければ None）。"""
+    if not g.get("sum"):
+        return g.get("ratio")
+    rs = [data.settings.get("cat_ratio", {}).get(m) for m in group_members(data, g)]
+    rs = [r for r in rs if r is not None]
+    if not rs:
+        return None
+    t = sum(float(r) for r in rs)
+    return int(t) if t == int(t) else t
 
 
 def analysis_units(data, cats=None):
@@ -1026,7 +1053,7 @@ def analysis_units(data, cats=None):
             continue
         seen.add(key)
         out.append({"key": key, "title": key, "cats": [m for m in group_members(data, g) if m not in split] if g else [c],
-                    "group": bool(g), "member_of": None})
+                    "group": bool(g), "member_of": None, "sum": bool(g and g.get("sum"))})
         if g and split:                              # 共同枠全体の数字は、内訳の区分も含めて数える
             out[-1]["cats"] = group_members(data, g)
     return out
@@ -1219,10 +1246,11 @@ def rename_category(data, old, new):
 
 def target_check(data):
     s = data.settings
-    total = sum(s["cat_default"].get(c, 0) for c in s["categories"] if group_of(data, c) is None)
-    total += sum(group_default(data, g) for g in groups(data))
-    ratio = sum(v for c, v in s.get("cat_ratio", {}).items() if c in s["categories"] and group_of(data, c) is None)
-    ratio += sum(float(g["ratio"]) for g in groups(data) if g.get("ratio") is not None)
+    own = lambda c: group_of(data, c) is None or group_of(data, c).get("sum")      # 自分の予算を持つ区分
+    total = sum(s["cat_default"].get(c, 0) for c in s["categories"] if own(c))
+    total += sum(group_default(data, g) for g in groups(data) if not g.get("sum"))
+    ratio = sum(v for c, v in s.get("cat_ratio", {}).items() if c in s["categories"] and own(c) and v is not None)
+    ratio += sum(float(g["ratio"]) for g in groups(data) if g.get("ratio") is not None and not g.get("sum"))
     ratio = int(ratio) if ratio == int(ratio) else ratio
     return {"sum": total, "over": total > s["default_target"], "ratio_sum": ratio}
 
@@ -1306,7 +1334,8 @@ def update_settings(data, ym, action, p):
             r = None if r is None else (int(r) if r == int(r) else r)
             g = find_group(data, k)
             if g is not None:
-                g["ratio"] = r
+                if not g.get("sum"):                # 合算枠の比率は、入っている区分の比率の合計（ここでは入れない）
+                    g["ratio"] = r
             elif r is None:
                 s.setdefault("cat_ratio", {}).pop(k, None)
             else:
@@ -1322,11 +1351,12 @@ def update_settings(data, ym, action, p):
                 s.setdefault("cat_note", {}).pop(k, None)
         for k, v in (p.get("defaults") or {}).items():
             g = find_group(data, k)
-            if g is not None:                       # 共同枠：比率が無いときだけ金額を直接
-                if g.get("ratio") is None:
+            if g is not None:                       # 共同枠：比率が無いときだけ金額を直接（合算枠は区分の合計なので入れない）
+                if g.get("ratio") is None and not g.get("sum"):
                     g["amount"] = num(v) or 0
                 continue
-            if k != "__all" and (k in s.get("cat_ratio", {}) or group_of(data, k) is not None):
+            gk = group_of(data, k)
+            if k != "__all" and (k in s.get("cat_ratio", {}) or (gk is not None and not gk.get("sum"))):
                 continue                            # 比率のある区分・共同枠の区分は、ここでは入れない
             v = num(v)
             if k == "__all":
@@ -1626,10 +1656,17 @@ def billing(data, today):
 
 
 # ── 食費1回分（カレンダー） ─────────────────────────────
+def food_cats(data, cat="食費"):
+    """食費として数える区分。食費が合算枠なら入っている区分すべて（食品購入費・外食）。"""
+    g = find_group(data, cat)
+    return group_members(data, g) if g else [alias(data, cat)]
+
+
 def food_per_meal(data, today, days=60, meals=3, cat="食費"):
     """過去 days 日（今日を含む）の食費をすべて合計し、days で割り、さらに meals 回で割った金額。"""
     t0 = date.fromordinal(to_date(today).toordinal() - (days - 1)).isoformat()
-    total = sum(t["amount"] for t in data.txns if t0 <= t["date"] <= today and classify(data, t)["cat"] == cat)
+    fc = food_cats(data, cat)
+    total = sum(t["amount"] for t in data.txns if t0 <= t["date"] <= today and classify(data, t)["cat"] in fc)
     per_day = total / days                                  # 2人の1日の食費
     return {"value": js_round(total / days / meals), "total": total, "from": t0, "to": today, "days": days, "meals": meals,
             "per_day_2": js_round(per_day), "per_day_1": js_round(per_day / 2), "per_meal_1": js_round(per_day / 2 / meals),
@@ -1771,7 +1808,8 @@ def year_summary(data, year, today):
                 continue
             seen.add(g["name"])
             rows.append({"type": "group", "key": g["name"]})
-            rows += [{"type": "member", "key": m, "group": g["name"]} for m in group_members(data, g)]
+            rows[-1]["sum"] = bool(g.get("sum"))
+            rows += [{"type": "member", "key": m, "group": g["name"], "sum": bool(g.get("sum"))} for m in group_members(data, g)]
         else:
             rows.append({"type": "cat", "key": c})
     all_keys = list(dict.fromkeys(unit_keys + [r["key"] for r in rows]))
@@ -1819,7 +1857,8 @@ def year_summary(data, year, today):
     totals["total"]["month_target"] = s["default_target"]
     for k in all_keys:
         g = find_group(data, k)
-        totals["cats"][k]["month_target"] = group_default(data, g) if g else (0 if group_of(data, k) else s["cat_default"].get(k, 0))
+        gk = group_of(data, k)
+        totals["cats"][k]["month_target"] = group_default(data, g) if g else (0 if gk and not gk.get("sum") else s["cat_default"].get(k, 0))
         totals["cats"][k]["member"] = g is None and group_of(data, k) is not None
     best = max(has_m, key=lambda r: r["act"]) if has_m else None
     kpi = {"cat_avg": {k: js_round(totals["cats"][k]["act"] / len(has_m)) if has_m else 0 for k in unit_keys},
@@ -2077,7 +2116,15 @@ def month_plain(data, ym, today):
     if not by_card.get(CASH):
         by_card.pop(CASH, None)
     return {"target": target, "actual": act, "remain": target - act, "pct": p, "color": band_color(p),
-            "ideal_pct": lag_day(ym, today) / dim(ym) * 100, "by_card": by_card, "cmp": month_compare(data, ym, None)}
+            "ideal_pct": lag_day(ym, today) / dim(ym) * 100, "by_card": by_card, "cmp": month_compare(data, ym, None),
+            "verdict": usage_verdict(act, target)}
+
+
+def usage_verdict(act, target):
+    """月間の利用額を月間目標と比べた評価。目標が無ければ None。good：目標以下、bad：超えた（over は超えた額）。"""
+    if not target or target <= 0:
+        return None
+    return {"key": "good" if act <= target else "bad", "target": target, "over": max(0, act - target)}
 
 
 def per_day_left(remain, ym, today):
@@ -2132,7 +2179,8 @@ def food_shop_avg(data, ym, shops=None):
 
 def food_amount(data, txns, cat="食費"):
     """明細のうち、食費の区分（手動の区分も含む）の合計。0なら食費を使っていない。"""
-    return sum(t["amount"] for t in txns if t["amount"] > 0 and classify(data, t)["cat"] == alias(data, cat))
+    fc = food_cats(data, cat)
+    return sum(t["amount"] for t in txns if t["amount"] > 0 and classify(data, t)["cat"] in fc)
 
 
 # ── AI分析（数字はすべてここで計算し、AI には読み解きだけを頼む） ─────────────
@@ -2680,3 +2728,38 @@ def excluded_count(data, ym):
     rows = [t for t in ledger(data) if t["id"] in ex and a <= t["date"] <= b] + \
            [x for x in data.settings.get("cash_hidden", []) if a <= x["date"] <= b]
     return {"n": len(rows), "sum": sum(x["amount"] for x in rows)}
+
+
+# ── 食費を 食品購入費・外食 に分ける（2026-11-29） ─────────────────────
+FOOD_GROUP, FOOD_BUY, FOOD_OUT, FOOD_BUY_RATIO, FOOD_OUT_RATIO = "食費", "食品購入費", "外食", 32, 5   # 食費37％ → 32％＋5％
+
+
+def split_food(data):
+    """今までの食費はすべて食品購入費に。外食を加え、2つを合算枠「食費」にまとめる（分析は食費で合算して見る）。"""
+    s = data.settings
+    cats = s["categories"]
+    if FOOD_GROUP not in cats or FOOD_BUY in cats or find_group(data, FOOD_GROUP):
+        return False
+    ratio = s.get("cat_ratio", {}).get(FOOD_GROUP)
+    months = {ym: m.get(FOOD_GROUP) for ym, m in s.get("cat_targets", {}).items() if FOOD_GROUP in m}
+    rename_category(data, FOOD_GROUP, FOOD_BUY)           # ルール・手動の区分・メモはそのまま食品購入費へ
+    for ym, v in months.items():                          # 月ごとに入れた食費の目標は、食費（合算枠）に残す
+        s["cat_targets"][ym].pop(FOOD_BUY, None)
+        s["cat_targets"][ym][FOOD_GROUP] = v
+    cats = s["categories"]
+    cats.insert(cats.index(FOOD_BUY) + 1, FOOD_OUT)
+    ac = s.get("analysis_cats", [])
+    if FOOD_BUY in ac and FOOD_OUT not in ac:
+        ac.insert(ac.index(FOOD_BUY) + 1, FOOD_OUT)
+    total = s["default_target"]
+    if ratio is not None:                                 # 比率：食品購入費 32％、外食 5％（食費 37％を分ける）
+        s["cat_ratio"][FOOD_BUY] = FOOD_BUY_RATIO
+        s["cat_ratio"][FOOD_OUT] = FOOD_OUT_RATIO
+        s.setdefault("cat_note", {})[FOOD_BUY] = "{:,}円×{}%".format(total, s["cat_ratio"][FOOD_BUY])
+        s["cat_note"][FOOD_OUT] = "{:,}円×{}%".format(total, FOOD_OUT_RATIO)
+    else:
+        s["cat_default"].setdefault(FOOD_OUT, 0)
+    s.setdefault("budget_groups", []).insert(0, {"name": FOOD_GROUP, "sum": True, "members": [FOOD_BUY, FOOD_OUT],
+                                                 "note": "食品購入費＋外食（分析は食費で合算）"})
+    recalc_ratio_targets(data)
+    return True

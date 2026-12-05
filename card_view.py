@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 # =============================================
 # card_view.py
-# 更新日: 2026-11-26
+# 更新日: 2026-11-29
 # 変更履歴:
+#   2026-11-29 v6.8 合算枠（食費＝食品購入費＋外食）：月間分析のブロックに sum を渡す。設定の共同枠に比率（合算枠は区分の合計）を渡す。
 #   2026-11-26 v6.7 「分析に加えるか」：分析のタブ（ダッシュボード・明細・カレンダー・月間・週間・年間・過去比較・AI・印刷）は
 #                   L.analysis_data() のデータで数える（「加えない」は入らない）。月間分析・年間分析は all=True で全部の支払い
 #                   （「分析に加えないものも表示」ボタン）。ルールタブは全部の明細を出し、行ごとに加える／加えないを選ぶ（do_set_include）。
@@ -390,7 +391,7 @@ class CardApp:
     def _blocks(self):
         units = L.analysis_units(self.data)                     # 科目の並びは設定だけで決まる
         out = [{"title": u["title"], "cats": u["cats"], "cat": u["key"], "members": u["cats"] if u["group"] else None,
-                "member_of": u.get("member_of"), "unit": u} for u in units]
+                "member_of": u.get("member_of"), "sum": u.get("sum", False), "unit": u} for u in units]
         if len(units) > 1:
             allc = list(dict.fromkeys(c for u in units for c in u["cats"]))
             out.append({"title": "%d科目合計" % len([u for u in units if not u.get("member_of")]), "cats": allc, "cat": None,
@@ -950,7 +951,7 @@ class CardApp:
         ym = self._ym(ym)
         s = d.settings
         ac = L.analysis_cats(d)
-        gs = [dict(g, members=L.group_members(d, g), amount_calc=L.group_default(d, g)) for g in L.groups(d)]
+        gs = [dict(g, members=L.group_members(d, g), amount_calc=L.group_default(d, g), ratio=L.group_ratio(d, g)) for g in L.groups(d)]
         return {"ym": ym, "s": s, "groups": gs, "months": L.months(d, self.today()), "check": L.target_check(d),
                 "analysis": ac, "rest": [c for c in s["categories"] if c not in ac],
                 "month_targets": dict({"__all": s["targets"].get(ym)}, **s["cat_targets"].get(ym, {}))}

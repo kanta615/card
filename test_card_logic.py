@@ -108,8 +108,15 @@ def old_budget(d):
     return d
 
 
+def legacy():
+    """食費を分ける前（2026-11-29 より前）のデータ。これまでのテストはこの状態で作っている。"""
+    d = L.CardData()
+    d.settings["added_categories"] = ["food_split_v1"]
+    return d.ensure()
+
+
 def fresh():
-    d = old_budget(L.CardData().ensure())
+    d = old_budget(legacy())
     for card, name, text in (("rakuten", "R1.csv", R1), ("aeon", "ion.csv", ION)):
         p = L.plan_import(d, card, name, text)
         assert p["ok"], p
@@ -159,7 +166,7 @@ class TestNormalize(unittest.TestCase):
     def test_detect(self):
         self.assertEqual(L.detect_format(R1), "rakuten")
         self.assertEqual(L.detect_format(ION), "aeon")
-        d = L.CardData().ensure()
+        d = legacy()
         self.assertFalse(L.plan_import(d, "aeon", "R1.csv", R1)["ok"])   # 枠の取り違え
 
 
@@ -309,14 +316,14 @@ class TestDaily(unittest.TestCase):
 
 class TestCategoriesAdded(unittest.TestCase):
     def test_new_data(self):
-        cats = L.CardData().ensure().settings["categories"]
+        cats = legacy().settings["categories"]
         self.assertEqual(cats, ["食費", "ドラッグストア", "コスメ", "Amazon", "嗜好品", "電化製品家具費", "日用品", "光熱費", "事業経費", "交通費",
                                 "車両費", "医療費", "通信費", "保険", "サブスク", "衣料", "交際費"])
 
     def test_old_data_once(self):
         d = L.CardData()
         d.settings = {"categories": ["食費", "日用品", "交通費", "医療", "衣料"], "cat_default": {"医療": 5000},
-                      "added_categories": ["budget_v2", "budget_v3"]}                                  # 追加前の保存データ（予算表は対象外）
+                      "added_categories": ["food_split_v1", "budget_v2", "budget_v3"]}                                  # 追加前の保存データ（予算表は対象外）
         d.manual = {"t1": "医療"}
         d.ensure()
         self.assertEqual(d.settings["categories"], ["食費", "ドラッグストア", "コスメ", "Amazon", "電化製品家具費", "日用品", "交通費", "医療費", "保険", "衣料"])
@@ -506,7 +513,7 @@ class TestEnaviWebCopy(unittest.TestCase):
         self.assertEqual(len(p["dropped"]), 0)                               # 全体をコピーすれば外れる明細は無い
 
     def test_adjust_sign_by_pay_total(self):
-        d = L.CardData().ensure()
+        d = legacy()
         L.commit_import(d, L.plan_import(d, "rakuten", "enavi202609.csv", csv_loader.read_text(os.path.join(HERE, "enavi202609.csv"))))
         p = L.plan_import(d, "rakuten", "clip", self.text, reader=csv_loader.read_enavi_web)
         self.assertEqual(p["adjust_sign"], 1)                                 # このページは ¥795 をプラスで数えるとお支払い金額 ¥361,016 に合う
@@ -557,10 +564,10 @@ class TestAeonWebCopy(unittest.TestCase):
 
 class TestAnalysisV2(unittest.TestCase):
     def test_default_and_migration(self):
-        self.assertEqual(L.CardData().ensure().settings["analysis_cats"], ["食費", "Amazon", "ドラッグストア", "日用品", "嗜好品", "コスメ", "電化製品家具費"])
+        self.assertEqual(legacy().settings["analysis_cats"], ["食費", "Amazon", "ドラッグストア", "日用品", "嗜好品", "コスメ", "電化製品家具費"])
         d = L.CardData()
         d.settings = {"categories": list(L.CATEGORIES), "analysis_cats": ["食費", "日用品", "嗜好品", "生活費"],
-                      "added_categories": ["analysis_v5", "analysis_v6"]}                   # 変更前の保存データ（v5・v6 の並びは対象外）
+                      "added_categories": ["food_split_v1", "analysis_v5", "analysis_v6"]}                   # 変更前の保存データ（v5・v6 の並びは対象外）
         d.ensure()
         self.assertEqual(d.settings["analysis_cats"], ["食費", "Amazon", "コスメ", "ドラッグストア", "日用品", "嗜好品"])
         d.settings["analysis_cats"] = ["食費"]                                      # あとで設定で変えたら戻さない
@@ -578,7 +585,7 @@ class TestUtilityRename(unittest.TestCase):
     def test_old_data(self):
         d = L.CardData()
         d.settings = {"categories": ["食費", "日用品", "生活費", "医療費"], "cat_default": {"生活費": 10000},
-                      "analysis_cats": ["食費", "生活費"], "added_categories": ["ドラッグストア", "保険", "Amazon", "order_v2", "analysis_v2", "analysis_v3", "analysis_v4", "analysis_v5", "rename_医療", "budget_v2", "budget_v3"]}
+                      "analysis_cats": ["食費", "生活費"], "added_categories": ["food_split_v1", "ドラッグストア", "保険", "Amazon", "order_v2", "analysis_v2", "analysis_v3", "analysis_v4", "analysis_v5", "rename_医療", "budget_v2", "budget_v3"]}
         d.manual = {"t9": "生活費"}
         d.ensure()
         s = d.settings
@@ -656,7 +663,7 @@ class TestStatementOrder(unittest.TestCase):
         self.nov = csv_loader.read_text(os.path.join(HERE, "enavi202610_test.csv"))
 
     def run_order(self, order):
-        d = L.CardData().ensure()
+        d = legacy()
         for o in order:
             L.commit_import(d, L.plan_import(d, "rakuten", o, self.oct if o == "oct" else self.nov))
         p = L.payments(d)
@@ -668,7 +675,7 @@ class TestStatementOrder(unittest.TestCase):
             self.assertEqual(self.run_order(order), want, order)
 
     def test_installment_bill_kept(self):
-        d = L.CardData().ensure()
+        d = legacy()
         for o in ("oct", "nov"):
             L.commit_import(d, L.plan_import(d, "rakuten", o, self.oct if o == "oct" else self.nov))
         amz = next(t for t in d.txns if t["pay"] == "分割18回払い")
@@ -837,12 +844,12 @@ class TestScan(unittest.TestCase):
 
 class TestCosmeTitlePast(unittest.TestCase):
     def test_cosme_order(self):
-        s = L.CardData().ensure().settings
+        s = legacy().settings
         self.assertEqual(s["categories"][:4], ["食費", "ドラッグストア", "コスメ", "Amazon"])
         self.assertEqual(s["analysis_cats"][:4], ["食費", "Amazon", "ドラッグストア", "日用品"])
         d = L.CardData()
         d.settings = {"categories": ["食費", "ドラッグストア", "Amazon", "日用品"], "analysis_cats": ["食費", "Amazon", "ドラッグストア"],
-                      "added_categories": ["ドラッグストア", "保険", "Amazon", "order_v2", "analysis_v2", "analysis_v3", "rename_医療", "rename_生活費", "analysis_v5", "analysis_v6"]}
+                      "added_categories": ["food_split_v1", "ドラッグストア", "保険", "Amazon", "order_v2", "analysis_v2", "analysis_v3", "rename_医療", "rename_生活費", "analysis_v5", "analysis_v6"]}
         d.ensure()                                                     # 既存のデータにも1回だけ
         self.assertEqual((d.settings["categories"][:4], d.settings["analysis_cats"]),
                          (["食費", "ドラッグストア", "コスメ", "Amazon"], ["食費", "Amazon", "コスメ", "ドラッグストア"]))
@@ -888,7 +895,7 @@ class TestSearch(unittest.TestCase):
 
 class TestFurnitureAndPlain(unittest.TestCase):
     def test_furniture_order(self):
-        s = L.CardData().ensure().settings
+        s = legacy().settings
         i = s["categories"].index("電化製品家具費")
         self.assertEqual(s["categories"][i - 1:i + 2], ["嗜好品", "電化製品家具費", "日用品"])
         self.assertEqual(s["analysis_split"], [])                                    # 独立したので内訳のブロックは無し
@@ -904,7 +911,7 @@ class TestFurnitureAndPlain(unittest.TestCase):
 
 class TestBudgetV2(unittest.TestCase):
     def test_budget_table(self):
-        d = L.CardData().ensure()
+        d = legacy()
         s, cd = d.settings, d.settings["cat_default"]
         self.assertEqual(s["default_target"], 230000)
         self.assertEqual((cd["食費"], cd["光熱費"], cd["交際費"], cd["医療費"], cd["衣料"], cd["通信費"], cd["コスメ"]),
@@ -919,7 +926,7 @@ class TestBudgetV2(unittest.TestCase):
         self.assertEqual((L.target_check(d)["ratio_sum"], L.target_check(d)["sum"]), (100, 230000))   # ちょうど100％
 
     def test_groups_in_analysis(self):
-        d = L.CardData().ensure()
+        d = legacy()
         for c, n in (("rakuten", "R1.csv"), ("aeon", "ion.csv")):
             L.commit_import(d, L.plan_import(d, c, n, csv_loader.read_text(os.path.join(HERE, n))))
         units = L.analysis_units(d)
@@ -939,7 +946,7 @@ class TestBudgetV2(unittest.TestCase):
     def test_rename_furniture(self):
         d = L.CardData()
         d.settings = {"categories": ["食費", "嗜好品", "家具電化製品購入費", "日用品"],
-                      "added_categories": ["ドラッグストア", "保険", "Amazon", "コスメ", "家具電化製品購入費", "order_v2", "budget_v2"]}
+                      "added_categories": ["food_split_v1", "ドラッグストア", "保険", "Amazon", "コスメ", "家具電化製品購入費", "order_v2", "budget_v2"]}
         d.manual = {"t1": "家具電化製品購入費"}
         d.ensure()
         self.assertEqual([c for c in d.settings["categories"] if "家具" in c], ["電化製品家具費"])     # 二重にならない
@@ -947,7 +954,7 @@ class TestBudgetV2(unittest.TestCase):
 
     def test_furniture_independent_migration(self):
         d = L.CardData()
-        d.settings = {"categories": list(L.CATEGORIES), "added_categories": ["groups_v1", "groups_v2", "budget_v2", "budget_v3"],
+        d.settings = {"categories": list(L.CATEGORIES), "added_categories": ["food_split_v1", "groups_v1", "groups_v2", "budget_v2", "budget_v3"],
                       "budget_groups": [{"name": "消耗品費", "ratio": 22, "members": ["Amazon", "日用品", "ドラッグストア", "電化製品家具費", "事業経費"],
                                          "note": "特別枠・22%（Amazon・日用品・ドラッグストア・電化製品家具費・事業経費で共同）"}],
                       "analysis_split": ["電化製品家具費"]}
@@ -958,7 +965,7 @@ class TestBudgetV2(unittest.TestCase):
         self.assertIsNone(L.group_of(d, "電化製品家具費"))
 
     def test_order_perday_unit(self):
-        d = L.CardData().ensure()
+        d = legacy()
         o = L.display_order(d)
         i = o.index("ドラッグストア")
         self.assertEqual(o[i:i + 4], ["ドラッグストア", "Amazon", "日用品", "事業経費"])   # 共同枠は続けて
@@ -975,7 +982,7 @@ class TestBudgetV2(unittest.TestCase):
         self.assertNotIn("Amazon", u)
 
     def test_ratio_follows_total(self):
-        d = L.CardData().ensure()
+        d = legacy()
         ok, _ = L.update_settings(d, "2026-10", "targets", {"defaults": {"__all": "250000", "食費": "999"}, "ratios": {"食費": "30"}})
         self.assertTrue(ok)
         g = L.find_group(d, "消耗品費")
@@ -986,7 +993,7 @@ class TestBudgetV2(unittest.TestCase):
 
 class TestSearchAndDays(unittest.TestCase):
     def test_dash_variants_and_period(self):
-        d = L.CardData().ensure()
+        d = legacy()
         for i, (dt, s) in enumerate((("2026-10-06", "ヤマダストア―ニシノミヤテン"), ("2026-10-11", "ヤマダストア－ニシノミヤテン"),
                                       ("2026-10-13", "ヤマダストアーニシノミヤテン"), ("2026-09-30", "ヤマダストア-ニシノミヤテン"))):
             d.txns.append({"id": "t%d" % i, "card": "aeon", "date": dt, "shop": L.norm_shop(s), "shop_raw": s, "amount": 1000})
@@ -995,14 +1002,14 @@ class TestSearchAndDays(unittest.TestCase):
         self.assertEqual(len(L.search_txns(d, "ヤマダ", d_from="2026-10-01", d_to="2026-10-31")), 3)   # 期間で絞る
 
     def test_short_shop_name(self):
-        d = L.CardData().ensure()
+        d = legacy()
         d.txns += [{"id": "a", "card": "aeon", "date": "2026-10-06", "shop": "ヤマダストアーニシノミヤ", "shop_raw": "ヤマダストアーニシノミヤ", "amount": 12271},
                    {"id": "b", "card": "rakuten", "date": "2026-10-07", "shop": "ダイエー", "shop_raw": "ダイエー", "amount": 500}]
         self.assertEqual([t["id"] for t in L.search_txns(d, "ヤマダストア-ニシノミヤテン")], ["a"])     # 「テン」が切れていても見つかる
         self.assertEqual(L.search_txns(d, "ダイエー エスエム"), [])                                       # 短すぎる店名は混ぜない
 
     def test_search_tags(self):
-        d = L.CardData().ensure()
+        d = legacy()
         self.assertEqual(d.settings["search_tags"], ["ヤマダストア-ニシノミヤテン"])
         L.update_settings(d, "2026-10", "search_tag_add", {"tag": "アマゾン"})
         L.update_settings(d, "2026-10", "search_tag_add", {"tag": "アマゾン"})                         # 同じタグは1つだけ
@@ -1015,7 +1022,7 @@ class TestSearchAndDays(unittest.TestCase):
 
 class TestDaieiAndSplit(unittest.TestCase):
     def setUp(self):
-        self.d = L.CardData().ensure()
+        self.d = legacy()
         for c, n in (("rakuten", "R1.csv"), ("aeon", "ion.csv")):
             L.commit_import(self.d, L.plan_import(self.d, c, n, csv_loader.read_text(os.path.join(HERE, n))))
 
@@ -1101,7 +1108,7 @@ class TestAiAnalysis(unittest.TestCase):
 
 class TestMonthLedger(unittest.TestCase):
     def test_matches_month_total(self):
-        d = L.CardData().ensure()
+        d = legacy()
         for c, n in (("rakuten", "R1.csv"), ("aeon", "ion.csv"), ("rakuten", "enavi202609.csv")):
             L.commit_import(d, L.plan_import(d, c, n, csv_loader.read_text(os.path.join(HERE, n))))
         rows = L.month_ledger(d, "2026-10")
@@ -1113,7 +1120,7 @@ class TestMonthLedger(unittest.TestCase):
 
 class TestStatementRows(unittest.TestCase):
     def test_matches_enavi_page(self):
-        d = L.CardData().ensure()
+        d = legacy()
         L.commit_import(d, L.plan_import(d, "rakuten", "enavi202609.csv", csv_loader.read_text(os.path.join(HERE, "enavi202609.csv"))))
         with open(os.path.join(HERE, "enavi_web_copy_202611_full.txt"), encoding="utf-8") as f:
             L.commit_import(d, L.plan_import(d, "rakuten", "copy", f.read(), reader=csv_loader.read_enavi_web))
@@ -1131,7 +1138,7 @@ class TestStatementRows(unittest.TestCase):
 
 class TestStatementCheck(unittest.TestCase):
     def test_compare(self):
-        d = L.CardData().ensure()
+        d = legacy()
         with open(os.path.join(HERE, "enavi_web_copy_202611_full.txt"), encoding="utf-8") as f:
             text = f.read()
         recs = csv_loader.read_enavi_web(text)[0]
@@ -1148,7 +1155,7 @@ class TestStatementCheck(unittest.TestCase):
 
 class TestStatementCheck2(unittest.TestCase):
     def test_suspects_other_month_and_move(self):
-        d = L.CardData().ensure()
+        d = legacy()
         with open(os.path.join(HERE, "enavi_web_copy_202611_full.txt"), encoding="utf-8") as f:
             text = f.read()
         recs = csv_loader.read_enavi_web(text)[0]
@@ -1172,7 +1179,7 @@ class TestStatementCheck2(unittest.TestCase):
 
 class TestStatementOrder(unittest.TestCase):
     def test_same_order_as_page(self):
-        d = L.CardData().ensure()
+        d = legacy()
         with open(os.path.join(HERE, "enavi_web_copy_202611_full.txt"), encoding="utf-8") as f:
             text = f.read()
         L.commit_import(d, L.plan_import(d, "rakuten", "copy", text, reader=csv_loader.read_enavi_web))
@@ -1187,7 +1194,7 @@ class TestStatementOrder(unittest.TestCase):
 
 class TestNoHeadingCopy(unittest.TestCase):
     def test_moves_without_heading(self):
-        d = L.CardData().ensure()
+        d = legacy()
         with open(os.path.join(HERE, "enavi_web_copy_202611_full.txt"), encoding="utf-8") as f:
             text = f.read()
         L.commit_import(d, L.plan_import(d, "rakuten", "copy", text, reader=csv_loader.read_enavi_web))
@@ -1205,7 +1212,7 @@ class TestNoHeadingCopy(unittest.TestCase):
 
 class TestInstallmentShift(unittest.TestCase):
     def test_fix_first_pay_from_page(self):
-        d = L.CardData().ensure()
+        d = legacy()
         L.commit_import(d, L.plan_import(d, "rakuten", "enavi202609.csv", csv_loader.read_text(os.path.join(HERE, "enavi202609.csv"))))
         with open(os.path.join(HERE, "enavi_web_copy_202611_full.txt"), encoding="utf-8") as f:
             text = f.read()
@@ -1226,7 +1233,7 @@ class TestInstallmentShift(unittest.TestCase):
 
 class TestInstallmentShiftNoHeading(unittest.TestCase):
     def test_fix_without_heading(self):
-        d = L.CardData().ensure()
+        d = legacy()
         L.commit_import(d, L.plan_import(d, "rakuten", "enavi202609.csv", csv_loader.read_text(os.path.join(HERE, "enavi202609.csv"))))
         with open(os.path.join(HERE, "enavi_web_copy_202611_full.txt"), encoding="utf-8") as f:
             text = f.read()
@@ -1270,7 +1277,7 @@ class TestAeonCheck(unittest.TestCase):
 """
 
     def test_period_compare_and_no_month_from_page(self):
-        d = L.CardData().ensure()
+        d = legacy()
         L.commit_import(d, L.plan_import(d, "aeon", "copy", self.PAGE, reader=csv_loader.read_aeon_web))
         months = sorted((t["date"], L.first_pay_ym(t)) for t in d.txns)
         self.assertEqual(months[-1], ("2026-10-12", "2026-12"))             # 10/11以降は12月払い（10日締め）
@@ -1316,7 +1323,7 @@ class TestTruncatedNames(unittest.TestCase):
 """
 
     def test_aeon_truncated(self):
-        d = L.CardData().ensure()
+        d = legacy()
         L.commit_import(d, L.plan_import(d, "aeon", "ion.csv", csv_loader.read_text(os.path.join(HERE, "ion.csv"))))
         n_before = len(d.txns)
         recs = csv_loader.read_aeon_web(self.PAGE)[0]
@@ -1335,7 +1342,7 @@ class TestTruncatedNames(unittest.TestCase):
 
 class TestAnalysisOrderV6(unittest.TestCase):
     def test_reorder_once(self):
-        d = L.CardData().ensure()
+        d = legacy()
         d.settings["analysis_cats"] = ["食費", "Amazon", "ドラッグストア", "日用品", "事業経費", "嗜好品", "サブスク", "コスメ", "電化製品家具費",
                                        "保険", "通信費", "衣料", "交際費", "医療費", "光熱費", "交通費", "車両費"]
         d.settings["added_categories"].remove("analysis_v6")
@@ -1349,19 +1356,19 @@ class TestAnalysisOrderV6(unittest.TestCase):
 
 class TestDefaultStatement(unittest.TestCase):
     def test_after_month_change(self):
-        d = L.CardData().ensure()
+        d = legacy()
         with open(os.path.join(HERE, "enavi_web_copy_202611_full.txt"), encoding="utf-8") as f:
             L.commit_import(d, L.plan_import(d, "rakuten", "copy", f.read(), reader=csv_loader.read_enavi_web))
         self.assertEqual(L.open_pay_ym("rakuten", "2026-11-01"), "2026-12")                # 11月になると、締め前は12月払い
         self.assertEqual(L.default_statement_ym(d, "rakuten", "2026-11-01"), "2026-11")    # でも、はじめは明細のある11月払い
         self.assertEqual(L.default_statement_ym(d, "rakuten", "2026-10-20"), "2026-11")
-        self.assertEqual(L.default_statement_ym(L.CardData().ensure(), "aeon", "2026-11-01"), "2026-12")   # 何も無ければ締め前
+        self.assertEqual(L.default_statement_ym(legacy(), "aeon", "2026-11-01"), "2026-12")   # 何も無ければ締め前
 
 
 class TestPrintMonth(unittest.TestCase):
     def test_print_data_and_page(self):
         import print_report
-        d = L.CardData().ensure()
+        d = legacy()
         for c, n in (("rakuten", "R1.csv"), ("aeon", "ion.csv")):
             L.commit_import(d, L.plan_import(d, c, n, csv_loader.read_text(os.path.join(HERE, n))))
         L.set_month_note(d, "2026-10", "旅行の月")
@@ -1386,11 +1393,11 @@ class TestLagAndNew(unittest.TestCase):
         self.assertEqual([L.lag_day("2026-11", x) for x in ("2026-11-01", "2026-11-06", "2026-11-07", "2026-11-20")], [0, 0, 1, 14])
         self.assertEqual((L.lag_day("2026-10", "2026-11-03"), L.lag_day("2026-12", "2026-11-03")), (31, 0))
         self.assertEqual([L.per_day_left(30000, "2026-11", x)["days"] for x in ("2026-11-02", "2026-11-15", "2026-11-30")], [29, 16, 1])   # ヘッダーの残り日数と同じ
-        d = L.CardData().ensure()
+        d = legacy()
         self.assertEqual(L.month_plain(d, "2026-11", "2026-11-03")["ideal_pct"], 0)
 
     def test_new_and_keep_first_import(self):
-        d = L.CardData().ensure()
+        d = legacy()
         with open(os.path.join(HERE, "enavi_web_copy_202611_full.txt"), encoding="utf-8") as f:
             text = f.read()
         L.commit_import(d, L.plan_import(d, "rakuten", "copy", text, reader=csv_loader.read_enavi_web), at="2026-10-25 09:00")
@@ -1407,7 +1414,7 @@ class TestLagAndNew(unittest.TestCase):
         self.assertEqual([t for t in d.txns if L.is_new(d, t) and t["card"] == "rakuten"], [])    # 2回前になったので消える
 
     def test_old_rows_not_new(self):
-        d = L.CardData().ensure()
+        d = legacy()
         d.txns.append({"id": "x", "card": "rakuten", "date": "2026-10-02", "shop": "ダイエー", "amount": 100, "imported_at": "2026-11-02 10:00"})
         self.assertFalse(L.is_new(d, d.txns[0]))                                                   # この版より前の取り込みは NEW にしない
 
@@ -1424,7 +1431,7 @@ class TestPayTotalCheck(unittest.TestCase):
         self.assertEqual(errors, [])
         self.assertEqual(sorted(r["amount"] for r in recs), [-6050, 540, 2090, 6050])            # 金額調整あり＝マイナス
         self.assertEqual(notes["statement"]["pay_total"], 2630)
-        d = L.CardData().ensure()
+        d = legacy()
         L.commit_import(d, L.plan_import(d, "rakuten", "copy", self.PAGE, reader=csv_loader.read_enavi_web))
         c = L.compare_statement(d, "rakuten", "2026-12", recs, pay_total=2630)
         self.assertEqual((c["app_total"], c["diff"], c["page_refund"]), (2630, 0, -6050))        # 同額
@@ -1440,7 +1447,7 @@ class TestPayTotalUnconfirmed(unittest.TestCase):
         page = top + TestPayTotalCheck.PAGE.split("\n\n", 1)[1]
         r, e, n = csv_loader.read_enavi_web(page)
         self.assertEqual(n["statement"], {"pay_ym": "2026-12", "pay_total": 2630, "pay_total_note": "未確定"})
-        d = L.CardData().ensure()
+        d = legacy()
         plus = page.replace("¥ 6,050金額調整あり", "¥ 6,050")                       # 前の版でプラスとして入っていた
         L.commit_import(d, L.plan_import(d, "rakuten", "copy", plus.replace("未確定\n2,630 円", ""), reader=csv_loader.read_enavi_web))
         self.assertEqual(L.statement_rows(d, "rakuten", "2026-12")["total"], 14730)
@@ -1454,7 +1461,7 @@ class TestPayTotalUnconfirmed(unittest.TestCase):
 
 class TestCash(unittest.TestCase):
     def test_cash_in_and_out(self):
-        d = L.CardData().ensure()
+        d = legacy()
         a = L.add_cash(d, "2026-11-10", "八百屋", "食費", "1,200", include=True, memo="野菜")
         b = L.add_cash(d, "2026-11-11", "おさいせん", "交際費", 500, include=False)
         self.assertEqual(L.actual(d, *L.month_range("2026-11")), 1200)                  # 加えないものは分析に入らない
@@ -1473,7 +1480,7 @@ class TestCash(unittest.TestCase):
             L.add_cash(d, "2026-11-12", "", "食費", 100)
 
     def test_import_keeps_cash(self):
-        d = L.CardData().ensure()
+        d = legacy()
         L.add_cash(d, "2026-10-15", "八百屋", "食費", 800)
         with open(os.path.join(HERE, "enavi_web_copy_202611_full.txt"), encoding="utf-8") as f:
             L.commit_import(d, L.plan_import(d, "rakuten", "copy", f.read(), reader=csv_loader.read_enavi_web))
@@ -1482,7 +1489,7 @@ class TestCash(unittest.TestCase):
 
 class TestRakutenVisa(unittest.TestCase):
     def test_visa_separate_from_jcb(self):
-        d = L.CardData().ensure()
+        d = legacy()
         with open(os.path.join(HERE, "enavi_web_copy_202611_full.txt"), encoding="utf-8") as f:
             jcb = f.read()
         L.commit_import(d, L.plan_import(d, "rakuten", "copy", jcb, reader=csv_loader.read_enavi_web))
@@ -1500,7 +1507,7 @@ class TestRakutenVisa(unittest.TestCase):
         self.assertEqual(L.CARDS, {"rakuten": "楽天JCB", "rakuten_visa": "楽天VISA", "aeon": "イオン"})
 
     def test_visa_csv_accepted(self):
-        d = L.CardData().ensure()
+        d = legacy()
         p = L.plan_import(d, "rakuten_visa", "enavi202609.csv", csv_loader.read_text(os.path.join(HERE, "enavi202609.csv")))
         self.assertTrue(p["ok"])                                                            # e-NAVIのCSVをVISAの枠に入れられる
         p = L.plan_import(d, "rakuten_visa", "ion.csv", csv_loader.read_text(os.path.join(HERE, "ion.csv")))
@@ -1509,7 +1516,7 @@ class TestRakutenVisa(unittest.TestCase):
 
 class TestInstallmentUsageMonth(unittest.TestCase):
     def test_parts_in_usage_month(self):
-        d = L.CardData().ensure()
+        d = legacy()
         L.commit_import(d, L.plan_import(d, "rakuten", "enavi202609.csv", csv_loader.read_text(os.path.join(HERE, "enavi202609.csv"))))
         oct_ = [(t["split"]["n"], t["split"]["k"]) for t in L.month_ledger(d, "2026-10") if t.get("split")]
         nov = [(t["split"]["n"], t["split"]["k"], t["pay_date"]) for t in L.month_ledger(d, "2026-11") if t.get("split")]
@@ -1521,14 +1528,14 @@ class TestInstallmentUsageMonth(unittest.TestCase):
 
 class TestPayMonthNotBeforeRule(unittest.TestCase):
     def test_page_with_after_close_rows(self):
-        d = L.CardData().ensure()
+        d = legacy()
         page = "2026年11月27日お支払い分\n\n2026/11/02\nJCB国内利用　JCB ブ-ランジエリ-・フリアント\n家族\n1回払い\n¥ 757\n支払金額を変更する\n\n\n\n2026/10/23\nJCB国内利用　JCB ブ-ランジエリ-・フリアント\n家族\n1回払い\n¥ 380\n支払金額を変更する\n"
         L.commit_import(d, L.plan_import(d, "rakuten", "copy", page, reader=csv_loader.read_enavi_web))
         fp = {t["date"]: L.first_pay_ym(t) for t in d.txns}
         self.assertEqual((fp["2026-10-23"], fp["2026-11-02"]), ("2026-11", "2026-12"))      # 11月のご利用は12月払い
 
     def test_fix_existing(self):
-        d = L.CardData().ensure()
+        d = legacy()
         d.txns.append({"id": "a", "card": "rakuten", "date": "2026-11-01", "shop": "x", "amount": 1310, "pay": "1回払い", "first_pay": "2026-11"})
         d.txns.append({"id": "b", "card": "rakuten", "date": "2026-09-30", "shop": "y", "amount": 2737, "pay": "1回払い", "first_pay": "2026-11"})   # 遅れて入る分はそのまま
         d.settings["added_categories"].remove("fp_fix_v1")
@@ -1539,7 +1546,7 @@ class TestPayMonthNotBeforeRule(unittest.TestCase):
 class TestPrintAi(unittest.TestCase):
     def test_ai_page(self):
         import print_report, ai_analyzer
-        d = L.CardData().ensure()
+        d = legacy()
         for c, n in (("rakuten", "R1.csv"), ("aeon", "ion.csv")):
             L.commit_import(d, L.plan_import(d, c, n, csv_loader.read_text(os.path.join(HERE, n))))
         facts = L.ai_facts(d, "2026-09", "2026-11-01")
@@ -1554,7 +1561,7 @@ class TestPrintAi(unittest.TestCase):
 
 class TestFlag(unittest.TestCase):
     def test_set_flag(self):
-        d = L.CardData().ensure()
+        d = legacy()
         self.assertEqual(d.settings["flags"], [])
         self.assertTrue(L.set_flag(d, "t1", True))
         L.set_flag(d, "t1", True)                                              # 二重には付かない
@@ -1565,7 +1572,7 @@ class TestFlag(unittest.TestCase):
 
 class TestUnitTargets(unittest.TestCase):
     def test_order_and_over(self):
-        d = L.CardData().ensure()
+        d = legacy()
         for c, n in (("rakuten", "R1.csv"), ("aeon", "ion.csv")):
             L.commit_import(d, L.plan_import(d, c, n, csv_loader.read_text(os.path.join(HERE, n))))
         rows = L.by_unit_targets(d, L.month_ledger(d, "2026-10"), "2026-10")
@@ -1593,7 +1600,7 @@ class TestCompare(unittest.TestCase):
 
 class TestInstallment(unittest.TestCase):
     def test_aeon_three_times(self):
-        d = L.CardData().ensure()
+        d = legacy()
         d.txns.append({"id": "x", "card": "aeon", "date": "2026-09-15", "shop": "TEST",
                        "amount": 30001, "pay": "3回", "user": "本人"})
         got = [(t["pay_date"], t["amount"]) for t in L.ledger(d)]                   # 支払日
@@ -1601,7 +1608,7 @@ class TestInstallment(unittest.TestCase):
         self.assertEqual([t["date"] for t in L.ledger(d)], ["2026-10-02", "2026-11-02", "2026-12-02"])   # 数える月は支払月の1か月前
 
     def test_aeon_before_closing(self):
-        d = L.CardData().ensure()
+        d = legacy()
         d.txns.append({"id": "y", "card": "aeon", "date": "2026-09-10", "shop": "TEST",
                        "amount": 2000, "pay": "2回", "user": "本人"})
         self.assertEqual([t["pay_date"] for t in L.ledger(d)], ["2026-10-02", "2026-11-02"])
@@ -1657,3 +1664,61 @@ class TestInAnalysis(unittest.TestCase):
         L.set_in_analysis(d, "t1", False)
         L.delete_txn(d, "t1")
         self.assertEqual(d.settings["no_analysis"], [])
+
+
+class TestFoodSplit(unittest.TestCase):
+    """食費 → 食品購入費＋外食（合算枠「食費」）"""
+
+    def _d(self):
+        d = legacy()
+        d.settings["cat_ratio"]["食費"] = 37                                  # 今の設定（食費 37％）
+        L.recalc_ratio_targets(d)
+        d.settings["cat_targets"] = {"2026-10": {"食費": 90000}}
+        d.manual = {"m1": "食費"}
+        d.custom_rules = [{"id": "U01", "match": "ヤオコー", "cat": "食費", "ui": True, "added": ""}]
+        for c, n in (("rakuten", "R1.csv"), ("aeon", "ion.csv")):
+            L.commit_import(d, L.plan_import(d, c, n, csv_loader.read_text(os.path.join(HERE, n))), at="2026-10-10 00:00")
+        return d
+
+    def test_split(self):
+        d = self._d()
+        before = {u["key"]: L.actual(d, *L.month_range("2026-10"), cats=u["cats"]) for u in L.analysis_units(d)}
+        L.split_food(d)
+        s = d.settings
+        self.assertEqual(s["categories"][:2], ["食品購入費", "外食"])
+        self.assertEqual((s["cat_ratio"]["食品購入費"], s["cat_ratio"]["外食"]), (32, 5))
+        self.assertEqual((s["cat_default"]["食品購入費"], s["cat_default"]["外食"]), (73600, 11500))
+        g = L.find_group(d, "食費")
+        self.assertTrue(g["sum"])
+        self.assertEqual((L.group_default(d, g), L.group_ratio(d, g)), (85100, 37))
+        self.assertEqual(L.cat_base(d, "2026-11", "食費"), 85100)
+        self.assertEqual(L.cat_base(d, "2026-10", "食費"), 90000)              # 月ごとに入れた目標は食費に残る
+        self.assertEqual((L.cat_base(d, "2026-11", "食品購入費"), L.cat_base(d, "2026-11", "外食")), (73600, 11500))
+        self.assertEqual((d.manual["m1"], d.custom_rules[0]["cat"]), ("食品購入費", "食品購入費"))
+        self.assertEqual(L.classify(d, {"id": None, "shop": L.norm_shop("ライフ シユクガワテン")})["cat"], "食品購入費")
+        after = {u["key"]: L.actual(d, *L.month_range("2026-10"), cats=u["cats"]) for u in L.analysis_units(d)}
+        self.assertEqual(after["食費"], before["食費"])                       # 分析は今までどおり食費で合算
+        self.assertEqual(L.target_check(d)["ratio_sum"], L.target_check(legacy())["ratio_sum"] + 5)   # 37−32 の分
+        y = L.year_summary(d, "2026", "2026-10-11")
+        self.assertEqual([(r["type"], r["key"]) for r in y["table_rows"]][:3],
+                         [("group", "食費"), ("member", "食品購入費"), ("member", "外食")])
+        self.assertIn("食費", L.past_compare(d, "2026", today="2026-10-11")["cat_order"])
+        self.assertFalse(L.split_food(d))                                   # 2回目は何もしない
+
+    def test_eating_out_rule_and_ratio(self):
+        d = self._d()
+        L.split_food(d)
+        t = next(x for x in d.txns if L.classify(d, x)["cat"] == "食品購入費")
+        a = L.food_amount(d, [t])
+        L.set_manual(d, t["id"], "外食") if hasattr(L, "set_manual") else d.manual.__setitem__(t["id"], "外食")
+        self.assertEqual(L.classify(d, t)["cat"], "外食")
+        self.assertEqual(L.food_amount(d, [t]), a)                          # カレンダーの食費は外食も入れる
+        ok, _ = L.update_settings(d, "2026-11", "targets", {"ratios": {"食品購入費": "30", "外食": "7", "食費": "99"}})
+        self.assertTrue(ok)
+        g = L.find_group(d, "食費")
+        self.assertEqual((L.group_ratio(d, g), L.group_default(d, g)), (37, 85100))   # 合算枠は区分の合計（食費の99は使わない）
+
+    def test_new_data(self):
+        s = L.CardData().ensure().settings
+        self.assertEqual(s["categories"][:2], ["食品購入費", "外食"])
+        self.assertEqual(L.find_group(L.CardData().ensure(), "食費")["members"], ["食品購入費", "外食"])
